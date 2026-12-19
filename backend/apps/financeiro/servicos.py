@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import calendar
 import datetime as dt
+import logging
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, Decimal
 
@@ -18,6 +19,8 @@ from django.utils import timezone
 from apps.licitacoes.models import nome_de_usuario
 
 from .models import ZERO, Baixa, Conta, ContaBancaria, Evento, RegraRepeticao, Transferencia
+
+logger = logging.getLogger(__name__)
 
 CENTAVO = Decimal("0.01")
 MESES_A_FRENTE = 12
@@ -242,8 +245,12 @@ class Repeticao:
 
 def lancar_conta(tenant, usuario, *, natureza: str, descricao: str, valor: Decimal,
                  vencimento: dt.date | None, parcelas: int = 1, observacao: str = "",
-                 repeticao: Repeticao | None = None, fornecedor=None) -> list[Conta]:
-    """Lança uma conta, em parcelas mensais ou como série que se repete."""
+                 repeticao: Repeticao | None = None, fornecedor=None, categoria=None,
+                 centro_custo=None) -> list[Conta]:
+    """Lança uma conta, em parcelas mensais ou como série que se repete.
+    Categoria obrigatória; sem centro de custo, vai para o "Geral" (GEN-112)."""
+
+    from . import gestao
 
     if natureza not in Conta.Natureza.values:
         raise ErroFinanceiro("Escolha a pagar ou a receber.")
@@ -255,6 +262,8 @@ def lancar_conta(tenant, usuario, *, natureza: str, descricao: str, valor: Decim
         raise ErroFinanceiro("Escolha parcelas ou repetição, não os dois.")
     if repeticao and vencimento is None:
         raise ErroFinanceiro("Conta que se repete precisa da data da primeira ocorrência.")
+    categoria = gestao.validar_categoria(categoria, natureza)
+    centro_custo = gestao.validar_centro(centro_custo, tenant)
 
     with transaction.atomic():
         if repeticao:
@@ -264,6 +273,7 @@ def lancar_conta(tenant, usuario, *, natureza: str, descricao: str, valor: Decim
                 tenant=tenant, frequencia=repeticao.frequencia, data_inicio=vencimento,
                 termina_em=repeticao.termina_em, ocorrencias=repeticao.ocorrencias,
                 natureza=natureza, descricao=descricao, valor=valor, fornecedor=fornecedor,
+                categoria=categoria, centro_custo=centro_custo,
             )
             gerar_ocorrencias(regra, usuario=usuario, observacao=observacao)
             return list(regra.ocorrencias_geradas.order_by("sequencia"))
@@ -276,6 +286,7 @@ def lancar_conta(tenant, usuario, *, natureza: str, descricao: str, valor: Decim
                 descricao=descricao if parcelas == 1 else f"{descricao} ({numero}/{parcelas})",
                 vencimento=somar_periodo(vencimento, "mensal", numero - 1) if vencimento else None,
                 parcela=numero, parcelas=parcelas, criada_por=_usuario_valido(usuario), fornecedor=fornecedor,
+                categoria=categoria, centro_custo=centro_custo,
             )
             if grupo:
                 conta.grupo = grupo
@@ -293,6 +304,8 @@ def _retrato(conta: Conta) -> dict:
         "vencimento": str(conta.vencimento) if conta.vencimento else None,
         "observacao": conta.observacao,
         "fornecedor": conta.fornecedor_id,
+        "categoria": conta.categoria_id,
+        "centro_custo": conta.centro_custo_id,
     }
 
 
@@ -301,7 +314,7 @@ FORMAS_CONFERIDAS = ("boleto", "pix")
 
 def baixar(conta: Conta, usuario, *, conta_bancaria: ContaBancaria | None, data: dt.date, valor: Decimal,
            juros: Decimal = ZERO, multa: Decimal = ZERO, desconto: Decimal = ZERO, forma: str = "",
-           conferencia=None) -> Baixa:
+           conferencia=None, valor_retido: Decimal = ZERO) -> Baixa:
     """Paga (ou recebe) uma conta. Conta a pagar por boleto ou PIX só com a
     conferência liberada (GEN-111): o favorecido que o banco mostrou é o
     fornecedor do cadastro."""
@@ -324,6 +337,11 @@ def baixar(conta: Conta, usuario, *, conta_bancaria: ContaBancaria | None, data:
         raise ErroFinanceiro("O valor precisa ser maior que zero.")
     if min(juros, multa, desconto) < 0:
         raise ErroFinanceiro("Juros, multa e desconto não podem ser negativos.")
+    valor_retido = valor_retido or ZERO
+    if valor_retido < 0:
+        raise ErroFinanceiro("O valor retido não pode ser negativo.")
+    if valor_retido and conta.natureza != Conta.Natureza.RECEBER:
+        raise ErroFinanceiro("Valor retido só existe no recebimento.")
     with transaction.atomic():
         conta = Conta.objects.select_for_update().get(pk=conta.pk)
         aberto = em_aberto(conta)
@@ -331,7 +349,8 @@ def baixar(conta: Conta, usuario, *, conta_bancaria: ContaBancaria | None, data:
             raise ErroFinanceiro(f"O valor passa do que está em aberto (R$ {aberto}).")
         baixa = Baixa.objects.create(
             conta=conta, conta_bancaria=conta_bancaria, data=data, valor=valor, forma=forma,
-            juros=juros, multa=multa, desconto=desconto, criada_por=_usuario_valido(usuario),
+            juros=juros, multa=multa, desconto=desconto, valor_retido=valor_retido,
+            criada_por=_usuario_valido(usuario),
         )
         if conferencia is not None:
             # Trava: a mesma conferência não paga duas vezes.
@@ -343,8 +362,20 @@ def baixar(conta: Conta, usuario, *, conta_bancaria: ContaBancaria | None, data:
         registrar(conta.tenant, Evento.Acao.BAIXOU, usuario, conta=conta, conta_bancaria=conta_bancaria,
                   dados={"baixa": baixa.pk, "data": str(data), "valor": str(valor), "juros": str(juros),
                          "multa": str(multa), "desconto": str(desconto), "forma": forma,
-                         "conferencia": conferencia.pk if conferencia else None})
+                         "conferencia": conferencia.pk if conferencia else None,
+                         "valor_retido": str(valor_retido)})
+        if conta.natureza == Conta.Natureza.RECEBER:
+            transaction.on_commit(lambda: _avisar_retencao(conta, baixa))
     return baixa
+
+
+def _avisar_retencao(conta: Conta, baixa: Baixa) -> None:
+    from . import gestao
+
+    try:
+        gestao.avisar_retencao(conta, baixa)
+    except Exception:  # o aviso nunca derruba o recebimento
+        logger.exception("Financeiro: falha ao avisar retenção da conta %s", conta.pk)
 
 
 def desfazer_baixa(baixa: Baixa, usuario, motivo: str) -> Baixa:
@@ -382,7 +413,10 @@ class Escopo:
     NAO_PAGAS = "nao_pagas"
 
 
-EDITAVEIS = ("descricao", "valor", "vencimento", "observacao", "fornecedor")
+EDITAVEIS = ("descricao", "valor", "vencimento", "observacao", "fornecedor", "categoria", "centro_custo")
+# Classificar (categoria e centro) também vale para conta já paga: muda o
+# relatório, não o dinheiro (GEN-112).
+CLASSIFICACAO = {"categoria", "centro_custo"}
 
 
 def _pode_editar(conta: Conta) -> bool:
@@ -393,12 +427,21 @@ def editar_conta(conta: Conta, usuario, *, escopo: str = Escopo.ESTA, **campos) 
     """Edita uma conta. Numa série, como no calendário: só esta, esta e as
     próximas, ou todas as não pagas. Conta paga ou cancelada nunca muda."""
 
+    from . import gestao
+
     campos = {k: v for k, v in campos.items() if k in EDITAVEIS}
     if "valor" in campos and campos["valor"] <= 0:
         raise ErroFinanceiro("O valor precisa ser maior que zero.")
+    if "categoria" in campos:
+        mesma = campos["categoria"] is not None and campos["categoria"].pk == conta.categoria_id
+        campos["categoria"] = gestao.validar_categoria(campos["categoria"], conta.natureza, nova=not mesma)
+    if "centro_custo" in campos:
+        mesmo = campos["centro_custo"] is not None and campos["centro_custo"].pk == conta.centro_custo_id
+        campos["centro_custo"] = gestao.validar_centro(campos["centro_custo"], conta.tenant, nova=not mesmo)
     if conta.cancelada_em:
         raise ErroFinanceiro("Conta cancelada não é editada.")
-    if baixas_validas(conta).exists():
+    so_classifica = bool(campos) and set(campos) <= CLASSIFICACAO
+    if baixas_validas(conta).exists() and not so_classifica:
         raise ErroFinanceiro("Conta com pagamento não é editada: desfaça o pagamento antes.")
     if conta.regra_id and "vencimento" in campos and campos["vencimento"] is None:
         raise ErroFinanceiro("Ocorrência de uma série precisa de data.")
@@ -406,9 +449,10 @@ def editar_conta(conta: Conta, usuario, *, escopo: str = Escopo.ESTA, **campos) 
     if not conta.regra_id or escopo == Escopo.ESTA:
         alvos = [conta]
     elif escopo == Escopo.PROXIMAS:
-        alvos = [c for c in conta.regra.ocorrencias_geradas.filter(sequencia__gte=conta.sequencia) if _pode_editar(c)]
+        alvos = [c for c in conta.regra.ocorrencias_geradas.filter(sequencia__gte=conta.sequencia)
+                 if c.pk == conta.pk or _pode_editar(c)]
     elif escopo == Escopo.NAO_PAGAS:
-        alvos = [c for c in conta.regra.ocorrencias_geradas.all() if _pode_editar(c)]
+        alvos = [c for c in conta.regra.ocorrencias_geradas.all() if c.pk == conta.pk or _pode_editar(c)]
     else:
         raise ErroFinanceiro("Escopo inválido: use esta, proximas ou nao_pagas.")
 
@@ -432,6 +476,8 @@ def editar_conta(conta: Conta, usuario, *, escopo: str = Escopo.ESTA, **campos) 
             regra.descricao = campos.get("descricao", regra.descricao)
             regra.valor = campos.get("valor", regra.valor)
             regra.fornecedor = campos.get("fornecedor", regra.fornecedor)
+            regra.categoria = campos.get("categoria", regra.categoria)
+            regra.centro_custo = campos.get("centro_custo", regra.centro_custo)
             if deslocamento:
                 regra.data_inicio = regra.data_inicio + deslocamento
             regra.save()
@@ -460,7 +506,8 @@ def gerar_ocorrencias(regra: RegraRepeticao, *, referencia: dt.date | None = Non
             conta = Conta.objects.create(
                 tenant=regra.tenant, natureza=regra.natureza, descricao=regra.descricao, valor=regra.valor,
                 vencimento=data, regra=regra, sequencia=sequencia, observacao=observacao,
-                fornecedor=regra.fornecedor, criada_por=_usuario_valido(usuario),
+                fornecedor=regra.fornecedor, categoria=regra.categoria, centro_custo=regra.centro_custo,
+                criada_por=_usuario_valido(usuario),
             )
             registrar(regra.tenant, Evento.Acao.LANCOU, usuario, conta=conta,
                       dados={**_retrato(conta), "repeticao": regra.frequencia, "sequencia": sequencia})

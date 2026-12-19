@@ -123,9 +123,15 @@ class RegraRepeticao(models.Model):
     fornecedor = models.ForeignKey(
         "fornecedores.Fornecedor", related_name="+", null=True, blank=True, on_delete=models.SET_NULL
     )
+    categoria = models.ForeignKey("Categoria", related_name="+", on_delete=models.PROTECT)
+    centro_custo = models.ForeignKey("CentroCusto", related_name="+", on_delete=models.PROTECT)
     criada_em = models.DateTimeField("criada em", auto_now_add=True)
 
     objects = TenantQuerySet.as_manager()
+
+    def save(self, *args, **kwargs):
+        _preencher_classificacao(self)
+        super().save(*args, **kwargs)
 
     class Meta:
         verbose_name = "regra de repetição"
@@ -162,6 +168,14 @@ class Conta(models.Model):
         on_delete=models.SET_NULL,
         help_text="Quem recebe (GEN-111). Vem da nota; boleto e PIX só pagam com ele (o favorecido é comparado).",
     )
+    categoria = models.ForeignKey(
+        "Categoria", related_name="contas", on_delete=models.PROTECT,
+        help_text="Plano de contas (GEN-112). Obrigatória.",
+    )
+    centro_custo = models.ForeignKey(
+        "CentroCusto", related_name="contas", on_delete=models.PROTECT,
+        help_text="Licitação ou \"Geral\" (GEN-112).",
+    )
     criada_por = _usuario()
     criada_em = models.DateTimeField("lançada em", auto_now_add=True)
     atualizada_em = models.DateTimeField("atualizada em", auto_now=True)
@@ -182,6 +196,10 @@ class Conta(models.Model):
 
     def __str__(self) -> str:
         return self.descricao
+
+    def save(self, *args, **kwargs):
+        _preencher_classificacao(self)
+        super().save(*args, **kwargs)
 
 
 class Baixa(models.Model):
@@ -206,6 +224,10 @@ class Baixa(models.Model):
     juros = _dinheiro("juros", default=ZERO)
     multa = _dinheiro("multa", default=ZERO)
     desconto = _dinheiro("desconto", default=ZERO)
+    valor_retido = _dinheiro(
+        "valor retido", default=ZERO,
+        help_text="Recebimento (GEN-112): o que o órgão reteve. Não abate: a diferença fica em aberto.",
+    )
     criada_por = _usuario()
     criada_em = models.DateTimeField("lançada em", auto_now_add=True)
     desfeita_em = models.DateTimeField("desfeita em", null=True, blank=True)
@@ -262,6 +284,7 @@ class Evento(models.Model):
         DESATIVOU_CONTA_BANCARIA = "desativou_conta_bancaria", "Desativou a conta bancária"
         CONFERIU = "conferiu", "Conferiu o boleto ou PIX"
         BLOQUEOU = "bloqueou", "Bloqueou: favorecido diferente"
+        CLASSIFICOU = "classificou", "Mudou a categoria ou o centro de custo"
 
     tenant = tenant_campo("eventos_financeiro")
     conta = models.ForeignKey(Conta, related_name="eventos", null=True, blank=True, on_delete=models.PROTECT)
@@ -463,3 +486,92 @@ class ConferenciaPagamento(models.Model):
         verbose_name_plural = "conferências de pagamento"
         ordering = ["-criada_em", "-id"]
 
+
+
+# ---------------------------------------------------------------------------
+# Financeiro — gestão (GEN-112, docs/specs/financeiro-gestao)
+# ---------------------------------------------------------------------------
+
+
+class Categoria(models.Model):
+    """Uma linha do plano de contas. Sem `grupo` = é um grupo (Receitas,
+    Custos da licitação, Despesas da empresa); a conta usa só as de dentro
+    de um grupo. O `papel` marca as que o sistema usa sozinho (nota do
+    fornecedor = produto, CT-e = frete, nota de venda = venda) e o lucro da
+    licitação: pode ser renomeada, nunca apagada."""
+
+    class Tipo(models.TextChoices):
+        RECEITA = "receita", "Receita"
+        CUSTO = "custo", "Custo da licitação"
+        DESPESA = "despesa", "Despesa da empresa"
+
+    class Papel(models.TextChoices):
+        VENDA = "venda", "Venda a órgão público"
+        OUTRAS_RECEITAS = "outras_receitas", "Outras receitas"
+        PRODUTO = "produto", "Produto"
+        FRETE = "frete", "Frete"
+        GARANTIA = "garantia", "Garantia contratual"
+        OUTROS_CUSTOS = "outros_custos", "Outros custos da licitação"
+        OUTRAS_DESPESAS = "outras_despesas", "Outras despesas"
+
+    tenant = tenant_campo("categorias_financeiras")
+    nome = models.CharField("nome", max_length=120)
+    grupo = models.ForeignKey("self", related_name="filhas", null=True, blank=True, on_delete=models.PROTECT)
+    tipo = models.CharField("tipo", max_length=8, choices=Tipo.choices)
+    papel = models.CharField("papel no sistema", max_length=16, choices=Papel.choices, blank=True)
+    ativa = models.BooleanField("ativa", default=True)
+    ordem = models.PositiveIntegerField("ordem", default=0)
+
+    objects = TenantQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "categoria"
+        verbose_name_plural = "categorias (plano de contas)"
+        ordering = ["ordem", "nome"]
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "papel"], condition=~Q(papel=""), name="categoria_papel_unico"),
+        ]
+
+    def __str__(self) -> str:
+        return self.nome
+
+
+class CentroCusto(models.Model):
+    """De quem é o gasto: uma licitação (criado sozinho) ou "Geral"."""
+
+    tenant = tenant_campo("centros_custo")
+    nome = models.CharField("nome", max_length=255)
+    oportunidade = models.OneToOneField(
+        "licitacoes.OportunidadeSalva", related_name="centro_custo", null=True, blank=True,
+        on_delete=models.SET_NULL,
+    )
+    geral = models.BooleanField("é o Geral", default=False)
+    ativo = models.BooleanField("ativo", default=True)
+
+    objects = TenantQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "centro de custo"
+        verbose_name_plural = "centros de custo"
+        ordering = ["-geral", "nome"]
+        constraints = [
+            models.UniqueConstraint(fields=["tenant"], condition=Q(geral=True), name="um_centro_geral_por_tenant"),
+        ]
+
+    def __str__(self) -> str:
+        return self.nome
+
+
+def _preencher_classificacao(obj) -> None:
+    """Rede de segurança para lançamentos do sistema: sem categoria, "outras
+    despesas" ou "outras receitas"; sem centro, o "Geral". A entrada da
+    pessoa (API) exige a categoria antes de chegar aqui."""
+
+    if obj.categoria_id is None or obj.centro_custo_id is None:
+        from .gestao import categoria_do_papel, centro_geral
+
+        if obj.categoria_id is None:
+            papel = Categoria.Papel.OUTRAS_RECEITAS if obj.natureza == "receber" else Categoria.Papel.OUTRAS_DESPESAS
+            obj.categoria = categoria_do_papel(obj.tenant, papel)
+        if obj.centro_custo_id is None:
+            obj.centro_custo = centro_geral(obj.tenant)

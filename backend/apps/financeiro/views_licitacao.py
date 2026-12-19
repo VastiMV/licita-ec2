@@ -167,7 +167,10 @@ class EntregueEntrada(serializers.Serializer):
 class EntregueView(APIView):
     def post(self, request: Request, pk: int) -> Response:
         entrega = _entrega_do_tenant(request, pk)
-        licitacao.marcar_entregue(entrega, request.user, **_dados(EntregueEntrada, request))
+        try:
+            licitacao.marcar_entregue(entrega, request.user, **_dados(EntregueEntrada, request))
+        except ErroFinanceiro as erro:
+            return _erro(erro)
         return Response(_entrega(entrega))
 
 

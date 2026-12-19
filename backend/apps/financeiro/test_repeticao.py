@@ -12,6 +12,7 @@ from apps.accounts.models import User
 from apps.tenants.atual import tenant_atual
 
 from . import servicos as s
+from .gestao import categoria_do_papel
 from .models import Conta
 
 HOJE = dt.date(2026, 3, 15)
@@ -36,7 +37,7 @@ class RepeticaoTests(TestCase):
 
     def aluguel(self, **repeticao):
         return s.lancar_conta(self.tenant, self.user, natureza="pagar", descricao="Aluguel", valor=D("2000"),
-                              vencimento=dt.date(2026, 3, 10),
+                              vencimento=dt.date(2026, 3, 10), categoria=categoria_do_papel(self.tenant, "outras_despesas"),
                               repeticao=s.Repeticao(frequencia="mensal", **repeticao))
 
     def test_criterio_5_sem_fim_cobre_12_meses(self, _):

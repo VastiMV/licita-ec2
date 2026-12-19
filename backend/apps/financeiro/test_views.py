@@ -5,7 +5,9 @@ from __future__ import annotations
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
+from apps.tenants.atual import tenant_atual
 
+from .gestao import categoria_do_papel
 from .models import Conta
 
 URL = "/api/financeiro/"
@@ -21,7 +23,10 @@ class FinanceiroApiTests(APITestCase):
         self.banco = r.data["id"]
 
     def lancar(self, **kw):
-        dados = {"natureza": "pagar", "descricao": "Energia", "valor": "300.00", "vencimento": "2026-03-20", **kw}
+        natureza = kw.get("natureza", "pagar")
+        papel = "outras_receitas" if natureza == "receber" else "outras_despesas"
+        dados = {"natureza": "pagar", "descricao": "Energia", "valor": "300.00", "vencimento": "2026-03-20",
+                 "categoria": categoria_do_papel(tenant_atual(), papel).pk, **kw}
         r = self.client.post(URL + "contas/", dados, format="json")
         self.assertEqual(r.status_code, 201, r.data)
         return r.data

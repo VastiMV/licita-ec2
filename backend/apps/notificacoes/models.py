@@ -56,6 +56,7 @@ class Notificacao(models.Model):
         FIN_BANCO = "fin_banco", "Dados bancários trocados"
         FIN_ORGAO = "fin_orgao", "Órgão atrasado"
         FIN_SEM_DATA = "fin_sem_data", "Conta sem data"
+        FIN_RETENCAO = "fin_retencao", "Retenção indevida"
 
     class Nivel(models.TextChoices):
         ALERTA = "alerta", "Alerta"

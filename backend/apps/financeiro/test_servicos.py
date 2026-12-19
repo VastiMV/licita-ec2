@@ -12,6 +12,11 @@ from apps.accounts.models import User
 from apps.tenants.atual import tenant_atual
 
 from . import servicos as s
+from .gestao import categoria_do_papel
+
+
+def _categoria(tenant, natureza):
+    return categoria_do_papel(tenant, "outras_receitas" if natureza == "receber" else "outras_despesas")
 from .models import Conta, Evento, RegraRepeticao
 
 HOJE = dt.date(2026, 3, 15)
@@ -28,7 +33,7 @@ class Base(TestCase):
 
     def conta(self, valor="300", natureza=Conta.Natureza.PAGAR, vencimento=HOJE, **kw):
         return s.lancar_conta(self.tenant, self.user, natureza=natureza, descricao="Conta", valor=D(valor),
-                              vencimento=vencimento, **kw)[0]
+                              vencimento=vencimento, **{"categoria": _categoria(self.tenant, natureza), **kw})[0]
 
     def pagar(self, conta, valor, **kw):
         return s.baixar(conta, self.user, conta_bancaria=self.banco, data=HOJE, valor=D(valor), **kw)
@@ -106,7 +111,8 @@ class SituacaoTests(Base):
 
     def test_parcelas_somam_o_total(self):
         contas = s.lancar_conta(self.tenant, self.user, natureza="pagar", descricao="Notebook", valor=D("100"),
-                                vencimento=dt.date(2026, 1, 31), parcelas=3)
+                                vencimento=dt.date(2026, 1, 31), parcelas=3,
+                                categoria=_categoria(self.tenant, "pagar"))
         self.assertEqual([c.valor for c in contas], [D("33.33"), D("33.33"), D("33.34")])
         self.assertEqual([c.vencimento for c in contas],
                          [dt.date(2026, 1, 31), dt.date(2026, 2, 28), dt.date(2026, 3, 31)])
