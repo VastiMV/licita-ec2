@@ -53,9 +53,7 @@ export class TopoStatusComponent {
   private readonly radar = inject(RadarService);
   /** O número do botão Radar (GEN-68). Falha = 0: o botão continua lá. */
   protected readonly radarTotal = toSignal(
-    timer(0, 300_000).pipe(
-      switchMap(() => this.radar.total().pipe(catchError(() => of(0)))),
-    ),
+    timer(0, 300_000).pipe(switchMap(() => this.radar.total().pipe(catchError(() => of(0))))),
     { initialValue: 0 },
   );
 
@@ -76,8 +74,7 @@ export class TopoStatusComponent {
    */
   private readonly vistoAte = signal(0);
   private readonly urgenteNovo = computed(
-    () =>
-      this.precisa().find((a) => !a.lida && a.id > this.vistoAte()) ?? null,
+    () => this.precisa().find((a) => !a.lida && a.id > this.vistoAte()) ?? null,
   );
   protected readonly chamando = computed(() => this.urgenteNovo() !== null);
 
@@ -141,7 +138,8 @@ export class TopoStatusComponent {
   }
 
   /** Abre o que o aviso diz: resultado e relatório abrem o relatório da
-   * licitação; o resto, a Torre. E marca como lido. */
+   * licitação; os do financeiro, o financeiro; o resto, a Torre. E marca
+   * como lido. */
   protected abrirAviso(aviso: Notificacao): void {
     this.aberto.set(null);
     if (!aviso.lida) {
@@ -156,6 +154,16 @@ export class TopoStatusComponent {
         this.modal
           .abrir<void, RelatorioCabecalho>(m.RelatorioModalComponent, cabecalho)
           .subscribe(),
+      );
+      return;
+    }
+    // Avisos do financeiro (GEN-111): com licitação, o financeiro dela; sem,
+    // o calendário.
+    if (aviso.tipo.startsWith('fin_')) {
+      void this.router.navigate(
+        aviso.oportunidade_id
+          ? ['/financeiro/licitacoes', aviso.oportunidade_id]
+          : ['/financeiro/calendario'],
       );
       return;
     }

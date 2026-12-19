@@ -18,6 +18,17 @@
         formControlName="vencimento"
       />
     </div>
+    @if (natureza === 'pagar') {
+      <app-select
+        label="Fornecedor"
+        placeholder="Nenhum"
+        [options]="fornecedores()"
+        formControlName="fornecedor"
+      />
+      <p class="ajuda">
+        Boleto e PIX só pagam com o fornecedor: o banco precisa mostrar o nome dele.
+      </p>
+    }
     @if (!conta && forma() !== 'repete') {
       <p class="ajuda">
         Sem data, a conta fica em "data a confirmar" e aparece numa lista à parte.

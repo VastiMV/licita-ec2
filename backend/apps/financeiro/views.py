@@ -246,9 +246,9 @@ def _conta_json(conta: Conta, completo: bool = False) -> dict:
         "cancelada_em": conta.cancelada_em,
         "motivo_cancelamento": conta.motivo_cancelamento,
         "fornecedor": _fornecedor_json(seguranca.fornecedor_da_conta(conta)),
+        "sugestao_pix": seguranca.sugestao_pix(conta),
     }
     if completo:
-        dados["sugestao_pix"] = seguranca.sugestao_pix(conta)
         dados["baixas"] = [_baixa_json(b) for b in conta.baixas.select_related("conta_bancaria").order_by("data", "pk")]
         dados["anexos"] = [_anexo_json(a) for a in conta.anexos.order_by("-enviado_em")]
     return dados
@@ -284,7 +284,7 @@ class ContaEdicao(serializers.Serializer):
 
 
 def _contas(request: Request):
-    return Conta.objects.do_tenant(tenant_atual(request)).select_related("regra")
+    return Conta.objects.do_tenant(tenant_atual(request)).select_related("regra", "fornecedor", "nota__fornecedor")
 
 
 def _filtrar(request: Request, contas):
