@@ -76,6 +76,7 @@ nav:
       - ADR-007: specs/financeiro/adr/adr-007-torre-le-o-financeiro.md
       - ADR-008: specs/financeiro/adr/adr-008-contas-que-se-repetem.md
       - ADR-009: specs/financeiro/adr/adr-009-api-do-banco.md
+      - Spec base: specs/financeiro-base/spec.md
   - Tarefas:
       - Índice: Tarefas/README.md
       - Próximo build: Tarefas/proximo-build.md
