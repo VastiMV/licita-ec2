@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_gestao as vg, views_licitacao as vl
+from . import views, views_gestao as vg, views_licitacao as vl, views_relatorios as vr
 
 urlpatterns = [
     path("contas-bancarias/", views.ContasBancariasView.as_view()),
@@ -38,4 +38,13 @@ urlpatterns = [
     path("centros-custo/<int:pk>/mover/", vg.MoverCentroView.as_view()),
     path("fornecedores/<int:pk>/", vg.FornecedorFinanceiroView.as_view()),
     path("licitacoes/<int:pk>/lucro/", vg.LucroView.as_view()),
+    # Relatórios (GEN-113)
+    path("conciliacao/importar/", vr.ImportarOfxView.as_view()),
+    path("conciliacao/<int:pk>/", vr.ConciliacaoView.as_view()),
+    path("conciliacao/movimentos/<int:pk>/casar/", vr.CasarView.as_view()),
+    path("conciliacao/movimentos/<int:pk>/baixar/", vr.BaixarView.as_view()),
+    path("conciliacao/movimentos/<int:pk>/criar-conta/", vr.CriarContaView.as_view()),
+    path("conciliacao/movimentos/<int:pk>/desfazer/", vr.DesfazerConciliacaoView.as_view()),
+    path("resultado/", vr.ResultadoView.as_view()),
+    path("exportar/", vr.ExportarView.as_view()),
 ]

@@ -33,6 +33,10 @@ openpyxl==3.1.5
 holidays==0.111
 defusedxml==0.7.1
 
+# Financeiro — relatórios (GEN-113): leitura do extrato OFX do banco para a
+# conciliação (ADR-006). Escolhida pela manutenção ativa; licença GPL-3.0.
+ofxtools==1.2.0
+
 # A proposta comercial em Word a partir do modelo do cliente
 # (apps/propostas/documento.py). Traz o python-docx junto.
 docxtpl==0.20.2

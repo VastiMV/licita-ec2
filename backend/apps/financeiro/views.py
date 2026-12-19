@@ -82,6 +82,7 @@ def _conta_bancaria_json(conta: ContaBancaria) -> dict:
         "saldo_atual": str(servicos.saldo(conta)),
         "ativa": conta.ativa,
         "recebe_dos_orgaos": conta.recebe_dos_orgaos,
+        "numero_conta": conta.numero_conta,
         "tem_movimento": servicos.tem_movimento(conta),
     }
 
@@ -91,6 +92,7 @@ class ContaBancariaEntrada(serializers.Serializer):
     saldo_inicial = Dinheiro(default=ZERO)
     data_saldo_inicial = serializers.DateField()
     recebe_dos_orgaos = serializers.BooleanField(default=False)
+    numero_conta = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
 
 
 class ContaBancariaEdicao(serializers.Serializer):
@@ -99,6 +101,7 @@ class ContaBancariaEdicao(serializers.Serializer):
     data_saldo_inicial = serializers.DateField(required=False)
     ativa = serializers.BooleanField(required=False)
     recebe_dos_orgaos = serializers.BooleanField(required=False)
+    numero_conta = serializers.CharField(max_length=40, required=False, allow_blank=True)
 
 
 def _contas_bancarias(request: Request):
@@ -115,7 +118,10 @@ class ContasBancariasView(APIView):
     def post(self, request: Request) -> Response:
         dados = _dados(ContaBancariaEntrada, request)
         recebe = dados.pop("recebe_dos_orgaos")
-        conta = servicos.criar_conta_bancaria(tenant_atual(request), request.user, **dados)
+        try:
+            conta = servicos.criar_conta_bancaria(tenant_atual(request), request.user, **dados)
+        except ErroFinanceiro as erro:
+            return _erro(erro)
         if recebe:  # GEN-110: desmarca as outras contas
             conta = servicos.editar_conta_bancaria(conta, request.user, recebe_dos_orgaos=True)
         return Response(_conta_bancaria_json(conta), status=201)
