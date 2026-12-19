@@ -19,6 +19,7 @@ Como no resto do financeiro, toda escrita grava um `Evento`.
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from decimal import Decimal
 
 from django.db import transaction
@@ -33,6 +34,8 @@ from . import servicos
 from .models import ZERO, Conta, ContaBancaria, ContaEmpenho, EntregaFinanceira, Evento, NotaFiscal
 from .notas import NotaLida
 from .previsao import prever
+
+logger = logging.getLogger(__name__)
 from .servicos import ErroFinanceiro, hoje
 
 TIPO = DocumentoFinanceiro.Tipo
@@ -168,12 +171,14 @@ def recalcular_previsao(entrega: EntregaFinanceira, usuario=None) -> None:
 
     if entrega.previsao_origem == EntregaFinanceira.Origem.MANUAL and not entrega.liquidacao_id:
         _vencimento_da_parcela(entrega, usuario)
+        _avisar_descasamentos(entrega)
         return
     data, origem = _previsao_calculada(entrega)
     if (data, origem) != (entrega.previsao, entrega.previsao_origem):
         entrega.previsao, entrega.previsao_origem = data, origem
         entrega.save(update_fields=["previsao", "previsao_origem"])
     _vencimento_da_parcela(entrega, usuario)
+    _avisar_descasamentos(entrega)
 
 
 def editar_previsao(entrega: EntregaFinanceira, usuario, data: dt.date | None, motivo: str = "") -> None:
@@ -181,6 +186,7 @@ def editar_previsao(entrega: EntregaFinanceira, usuario, data: dt.date | None, m
     entrega.previsao, entrega.previsao_origem = data, EntregaFinanceira.Origem.MANUAL
     entrega.save(update_fields=["previsao", "previsao_origem"])
     _vencimento_da_parcela(entrega, usuario)
+    _avisar_descasamentos(entrega)
     _registrar(entrega, Evento.Acao.EDITOU, usuario, motivo=motivo, previsao_antes=str(antes) if antes else None,
                previsao_depois=str(data) if data else None)
 
@@ -289,7 +295,21 @@ def lancar_nota(conta: ContaEmpenho, usuario, *, tipo: str, nota: NotaLida,
             if entrega.entrega_id:
                 Entrega.objects.filter(pk=entrega.entrega_id, nota_fiscal="").update(nota_fiscal=nota.numero)
             recalcular_previsao(entrega, usuario)
+    if registro.entrega_id:
+        _avisar_descasamentos(registro.entrega)
     return registro
+
+
+def _avisar_descasamentos(entrega: EntregaFinanceira) -> None:
+    """GEN-111, critério 9: o descasamento vai ao sino e ao Telegram quando
+    surge ou muda (a chave do aviso leva as duas datas)."""
+
+    from . import avisos
+
+    try:
+        avisos.descasamentos(entrega)
+    except Exception:  # o aviso nunca derruba o lançamento
+        logger.exception("Financeiro: falha ao avisar descasamento da entrega %s", entrega.pk)
 
 
 def _vencimentos(nota: NotaLida, fornecedor: Fornecedor | None) -> list[tuple[dt.date | None, Decimal]]:
@@ -313,6 +333,7 @@ def _contas_a_pagar(registro: NotaFiscal, entrega: EntregaFinanceira, usuario, n
     for numero, (vencimento, valor) in enumerate(vencimentos, start=1):
         conta = Conta(
             tenant=registro.tenant, natureza=Conta.Natureza.PAGAR, valor=valor, vencimento=vencimento, nota=registro,
+            fornecedor=registro.fornecedor,
             descricao=(base if len(vencimentos) == 1 else f"{base} ({numero}/{len(vencimentos)})")[:255],
             parcela=numero, parcelas=len(vencimentos), criada_por=servicos._usuario_valido(usuario),
         )

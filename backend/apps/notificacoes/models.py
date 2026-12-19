@@ -18,6 +18,14 @@ from django.db import models
 # (19/11/2026): sem ela, ninguém fica sabendo do pregoeiro.
 PRECISA_DE_VOCE = frozenset({"mensagem", "convocacao", "desconto", "recurso", "situacao", "sentinela"})
 
+# GEN-111 (19/12/2026, spec financeiro-seguranca): os avisos do financeiro
+# que pedem ação vão para "Precisa de você" (e o Telegram). Órgão atrasado
+# e "data a confirmar" ficam só no sino ("Para saber").
+FINANCEIRO_URGENTE = frozenset(
+    {"fin_vence", "fin_vencida", "fin_descasa", "fin_boleto", "fin_favorecido", "fin_banco"}
+)
+PRECISA_DE_VOCE = PRECISA_DE_VOCE | FINANCEIRO_URGENTE
+
 
 def precisa_de_voce(tipo: str) -> bool:
     return tipo in PRECISA_DE_VOCE
@@ -39,6 +47,15 @@ class Notificacao(models.Model):
         SENTINELA = "sentinela", "Sentinela sem ler"
         # Empenho, liquidação ou pagamento do Portal da Transparência (GEN-97, 18/11/2026).
         FINANCEIRO = "financeiro", "Empenho, liquidação ou pagamento"
+        # GEN-111: avisos do financeiro (contas a pagar e a receber).
+        FIN_VENCE = "fin_vence", "Conta vence amanhã"
+        FIN_VENCIDA = "fin_vencida", "Conta vencida e não paga"
+        FIN_DESCASA = "fin_descasa", "Paga antes de receber"
+        FIN_BOLETO = "fin_boleto", "Boleto divergente"
+        FIN_FAVORECIDO = "fin_favorecido", "Favorecido diferente"
+        FIN_BANCO = "fin_banco", "Dados bancários trocados"
+        FIN_ORGAO = "fin_orgao", "Órgão atrasado"
+        FIN_SEM_DATA = "fin_sem_data", "Conta sem data"
 
     class Nivel(models.TextChoices):
         ALERTA = "alerta", "Alerta"

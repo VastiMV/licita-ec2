@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 API = "https://api.telegram.org"
 ICONE = {"alerta": "🔴", "aviso": "🟡", "info": "🔵"}
 SITE = "https://insidelicitacoes.com.br/torre"
+SITE_FINANCEIRO = "https://insidelicitacoes.com.br/financeiro/calendario"
 
 
 def ligado() -> bool:
@@ -34,7 +35,9 @@ def texto(notificacao) -> str:
     partes = [f"{ICONE.get(notificacao.nivel, '🔵')} <b>{html.escape(notificacao.titulo)}</b>"]
     if notificacao.texto:
         partes.append(html.escape(notificacao.texto[:1500]))
-    partes.append(f'<a href="{SITE}">Abrir o Licita</a>')
+    # Avisos do financeiro (GEN-111) abrem o calendário, não a Torre.
+    link = SITE_FINANCEIRO if notificacao.tipo.startswith("fin_") else SITE
+    partes.append(f'<a href="{link}">Abrir o Licita</a>')
     return "\n".join(partes)
 
 

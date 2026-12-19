@@ -242,7 +242,7 @@ class Repeticao:
 
 def lancar_conta(tenant, usuario, *, natureza: str, descricao: str, valor: Decimal,
                  vencimento: dt.date | None, parcelas: int = 1, observacao: str = "",
-                 repeticao: Repeticao | None = None) -> list[Conta]:
+                 repeticao: Repeticao | None = None, fornecedor=None) -> list[Conta]:
     """Lança uma conta, em parcelas mensais ou como série que se repete."""
 
     if natureza not in Conta.Natureza.values:
@@ -263,7 +263,7 @@ def lancar_conta(tenant, usuario, *, natureza: str, descricao: str, valor: Decim
             regra = RegraRepeticao.objects.create(
                 tenant=tenant, frequencia=repeticao.frequencia, data_inicio=vencimento,
                 termina_em=repeticao.termina_em, ocorrencias=repeticao.ocorrencias,
-                natureza=natureza, descricao=descricao, valor=valor,
+                natureza=natureza, descricao=descricao, valor=valor, fornecedor=fornecedor,
             )
             gerar_ocorrencias(regra, usuario=usuario, observacao=observacao)
             return list(regra.ocorrencias_geradas.order_by("sequencia"))
@@ -275,7 +275,7 @@ def lancar_conta(tenant, usuario, *, natureza: str, descricao: str, valor: Decim
                 tenant=tenant, natureza=natureza, valor=parte, observacao=observacao,
                 descricao=descricao if parcelas == 1 else f"{descricao} ({numero}/{parcelas})",
                 vencimento=somar_periodo(vencimento, "mensal", numero - 1) if vencimento else None,
-                parcela=numero, parcelas=parcelas, criada_por=_usuario_valido(usuario),
+                parcela=numero, parcelas=parcelas, criada_por=_usuario_valido(usuario), fornecedor=fornecedor,
             )
             if grupo:
                 conta.grupo = grupo
@@ -292,11 +292,28 @@ def _retrato(conta: Conta) -> dict:
         "valor": str(conta.valor),
         "vencimento": str(conta.vencimento) if conta.vencimento else None,
         "observacao": conta.observacao,
+        "fornecedor": conta.fornecedor_id,
     }
 
 
+FORMAS_CONFERIDAS = ("boleto", "pix")
+
+
 def baixar(conta: Conta, usuario, *, conta_bancaria: ContaBancaria | None, data: dt.date, valor: Decimal,
-           juros: Decimal = ZERO, multa: Decimal = ZERO, desconto: Decimal = ZERO) -> Baixa:
+           juros: Decimal = ZERO, multa: Decimal = ZERO, desconto: Decimal = ZERO, forma: str = "",
+           conferencia=None) -> Baixa:
+    """Paga (ou recebe) uma conta. Conta a pagar por boleto ou PIX só com a
+    conferência liberada (GEN-111): o favorecido que o banco mostrou é o
+    fornecedor do cadastro."""
+
+    if forma and forma not in Baixa.Forma.values:
+        raise ErroFinanceiro("Forma de pagamento inválida.")
+    if conta.natureza == Conta.Natureza.PAGAR and forma in FORMAS_CONFERIDAS:
+        if conferencia is None:
+            raise ErroFinanceiro("Boleto e PIX só são pagos depois da conferência do favorecido.")
+        if (conferencia.conta_id != conta.pk or conferencia.forma != forma
+                or conferencia.resultado != "liberada" or conferencia.baixa_id):
+            raise ErroFinanceiro("Esta conferência não libera este pagamento. Confira de novo.")
     if conta_bancaria is None:
         raise ErroFinanceiro("Escolha a conta bancária.")
     if not conta_bancaria.ativa:
@@ -313,12 +330,20 @@ def baixar(conta: Conta, usuario, *, conta_bancaria: ContaBancaria | None, data:
         if valor > aberto:
             raise ErroFinanceiro(f"O valor passa do que está em aberto (R$ {aberto}).")
         baixa = Baixa.objects.create(
-            conta=conta, conta_bancaria=conta_bancaria, data=data, valor=valor,
+            conta=conta, conta_bancaria=conta_bancaria, data=data, valor=valor, forma=forma,
             juros=juros, multa=multa, desconto=desconto, criada_por=_usuario_valido(usuario),
         )
+        if conferencia is not None:
+            # Trava: a mesma conferência não paga duas vezes.
+            conferencia = type(conferencia).objects.select_for_update().get(pk=conferencia.pk)
+            if conferencia.baixa_id:
+                raise ErroFinanceiro("Esta conferência já foi usada. Confira de novo.")
+            conferencia.baixa = baixa
+            conferencia.save(update_fields=["baixa"])
         registrar(conta.tenant, Evento.Acao.BAIXOU, usuario, conta=conta, conta_bancaria=conta_bancaria,
                   dados={"baixa": baixa.pk, "data": str(data), "valor": str(valor), "juros": str(juros),
-                         "multa": str(multa), "desconto": str(desconto)})
+                         "multa": str(multa), "desconto": str(desconto), "forma": forma,
+                         "conferencia": conferencia.pk if conferencia else None})
     return baixa
 
 
@@ -357,7 +382,7 @@ class Escopo:
     NAO_PAGAS = "nao_pagas"
 
 
-EDITAVEIS = ("descricao", "valor", "vencimento", "observacao")
+EDITAVEIS = ("descricao", "valor", "vencimento", "observacao", "fornecedor")
 
 
 def _pode_editar(conta: Conta) -> bool:
@@ -406,6 +431,7 @@ def editar_conta(conta: Conta, usuario, *, escopo: str = Escopo.ESTA, **campos) 
             regra = conta.regra
             regra.descricao = campos.get("descricao", regra.descricao)
             regra.valor = campos.get("valor", regra.valor)
+            regra.fornecedor = campos.get("fornecedor", regra.fornecedor)
             if deslocamento:
                 regra.data_inicio = regra.data_inicio + deslocamento
             regra.save()
@@ -434,7 +460,7 @@ def gerar_ocorrencias(regra: RegraRepeticao, *, referencia: dt.date | None = Non
             conta = Conta.objects.create(
                 tenant=regra.tenant, natureza=regra.natureza, descricao=regra.descricao, valor=regra.valor,
                 vencimento=data, regra=regra, sequencia=sequencia, observacao=observacao,
-                criada_por=_usuario_valido(usuario),
+                fornecedor=regra.fornecedor, criada_por=_usuario_valido(usuario),
             )
             registrar(regra.tenant, Evento.Acao.LANCOU, usuario, conta=conta,
                       dados={**_retrato(conta), "repeticao": regra.frequencia, "sequencia": sequencia})

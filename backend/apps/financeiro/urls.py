@@ -17,6 +17,9 @@ urlpatterns = [
     path("anexos/<int:pk>/", views.AnexoView.as_view()),
     path("anexos/<int:pk>/download/", views.AnexoDownloadView.as_view()),
     path("calendario/", views.CalendarioView.as_view()),
+    # Segurança (GEN-111): ler o boleto e conferir antes de pagar.
+    path("boletos/ler/", views.LerBoletoView.as_view()),
+    path("contas/<int:pk>/conferencias/", views.ConferenciasView.as_view()),
     # Financeiro — licitação (GEN-110)
     path("licitacoes/<int:pk>/", vl.LicitacaoView.as_view()),
     path("empenhos/<int:pk>/entregas/", vl.EntregasView.as_view()),

@@ -25,3 +25,20 @@ def manter_repeticoes() -> int:
     resumo = licitacao.manter()
     logger.info("Financeiro: %s ocorrências novas; licitações: %s", criadas, resumo)
     return criadas
+
+
+@shared_task(name="financeiro.avisos")
+def avisar() -> dict:
+    """Agendada todo dia às 7h50 (migration `0006_agenda_avisos`), antes da
+    sincronia do Portal (8h10): vence amanhã, vencidas (a cada 3 dias),
+    órgãos atrasados, contas sem data e descasamentos (GEN-111). Rodar de
+    novo não repete aviso."""
+
+    from apps.tenants.atual import tenant_atual
+
+    from . import avisos
+
+    resumo = avisos.rodar(tenant_atual())
+    logger.info("Financeiro: avisos novos %s", resumo)
+    return resumo
+
