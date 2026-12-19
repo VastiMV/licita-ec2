@@ -106,6 +106,9 @@ Incluído — parte B, licitação e Inside
 - **B8** Fornecedor: total a pagar e histórico de compras e pagamentos.
 - Despesas da empresa fora das licitações (aluguel, internet, contador,
   salários), fixas e avulsas, dentro do fluxo de caixa.
+- Dinheiro que entra fora das licitações (aporte dos sócios, empréstimo):
+  conta a receber sem licitação, com categoria "outras receitas" ou uma
+  criada pela equipe.
 
 Fora do escopo
 - Ligar o Licita à API do banco (futuro).
@@ -116,9 +119,6 @@ Fora do escopo
 - Perfis e permissões de acesso.
 - O saldo ainda não empenhado de uma ata dentro do fluxo de caixa.
 
-A confirmar
-- Se existe dinheiro que entra fora das licitações (ex.: aporte dos sócios).
-  Se não existir, fica fora.
 
 ---
 
