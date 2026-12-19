@@ -79,6 +79,9 @@ nav:
       - "Base: spec": specs/financeiro-base/spec.md
       - "Base: plano": specs/financeiro-base/plan.md
       - "Base: tarefas": specs/financeiro-base/tasks.md
+      - "Licitação: spec": specs/financeiro-licitacao/spec.md
+      - "Licitação: plano": specs/financeiro-licitacao/plan.md
+      - "Licitação: tarefas": specs/financeiro-licitacao/tasks.md
   - Tarefas:
       - Índice: Tarefas/README.md
       - Próximo build: Tarefas/proximo-build.md
