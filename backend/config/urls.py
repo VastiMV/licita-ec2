@@ -31,4 +31,5 @@ urlpatterns = [
     path('api/propostas/', include('apps.propostas.urls')),
     path('api/sentinela/', include('apps.sentinela.urls')),
     path('api/notificacoes/', include('apps.notificacoes.urls')),
+    path('api/financeiro/', include('apps.financeiro.urls')),
 ]

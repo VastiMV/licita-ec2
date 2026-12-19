@@ -1,0 +1,51 @@
+<div class="pagina-topo">
+  <div>
+    <h1>{{ titulo }}</h1>
+    <p class="muted">
+      @if (natureza === 'pagar') {
+        O que a empresa deve pagar. Linha vermelha = vencida.
+      } @else {
+        O que a empresa tem para receber. Linha vermelha = vencida.
+      }
+    </p>
+  </div>
+  <app-button (click)="lancar()">
+    <app-icon name="plus" />
+    Lançar conta
+  </app-button>
+</div>
+
+<div class="filtros">
+  <label>
+    Mostrar
+    <select [(ngModel)]="situacao" (ngModelChange)="aoMudarFiltro()">
+      @for (f of filtros; track f.value) {
+        <option [value]="f.value">{{ f.label }}</option>
+      }
+    </select>
+  </label>
+</div>
+
+@if (erro()) {
+  <p class="erro">Não foi possível carregar as contas agora.</p>
+}
+
+<app-data-table
+  [colunas]="colunas"
+  [linhas]="linhas()"
+  [total]="total()"
+  [estado]="estado()"
+  [carregando]="carregando()"
+  [chaveDe]="chaveDe"
+  [destacada]="vencida"
+  [linhaClicavel]="true"
+  [tamanhosPagina]="[25, 50, 100]"
+  placeholderBusca="Busca por descrição ou observação…"
+  mensagemVazia="Nenhuma conta aqui."
+  (estadoMudou)="aoMudarEstado($event)"
+  (linhaClicada)="ver($event)"
+>
+  <ng-template appTabelaAcoes let-conta>
+    <app-menu [itens]="acoesDe(conta)" [descricao]="'Ações de ' + conta.descricao" />
+  </ng-template>
+</app-data-table>

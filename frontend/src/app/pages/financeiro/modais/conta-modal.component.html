@@ -1,0 +1,84 @@
+<app-modal-shell [titulo]="titulo" (fechar)="fechar()">
+  <form [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+    <app-input-text
+      label="Descrição *"
+      formControlName="descricao"
+      placeholder="Ex.: Aluguel, Energia, Nota do fornecedor"
+      [error]="campoInvalido('descricao')"
+    />
+    <div class="linha">
+      <app-input-number
+        label="Valor total *"
+        prefixo="R$"
+        formControlName="valor"
+        [error]="campoInvalido('valor')"
+      />
+      <app-date-picker
+        [label]="forma() === 'repete' ? 'Primeira data *' : 'Vencimento'"
+        formControlName="vencimento"
+      />
+    </div>
+    @if (!conta && forma() !== 'repete') {
+      <p class="ajuda">
+        Sem data, a conta fica em "data a confirmar" e aparece numa lista à parte.
+      </p>
+    }
+
+    @if (!conta) {
+      <app-radio-group label="Como é esta conta?" [options]="formas" formControlName="forma" />
+      @if (forma() === 'parcelas') {
+        <div class="caixa">
+          <app-input-number label="Número de parcelas" formControlName="parcelas" />
+          <p class="ajuda">
+            Uma por mês, a partir do vencimento. O centavo que sobra vai na última.
+          </p>
+        </div>
+      }
+      @if (forma() === 'repete') {
+        <div class="caixa">
+          <app-select
+            label="Repete"
+            [options]="frequencias"
+            [opcaoVazia]="false"
+            formControlName="frequencia"
+          />
+          <app-radio-group label="Até quando?" [options]="fins" formControlName="fim" />
+          @if (fim() === 'data') {
+            <app-date-picker label="Última data" formControlName="termina_em" />
+          }
+          @if (fim() === 'vezes') {
+            <app-input-number label="Quantas vezes" formControlName="ocorrencias" />
+          }
+          <p class="ajuda">O sistema mantém sempre os próximos 12 meses lançados.</p>
+        </div>
+      }
+    }
+
+    @if (conta?.repete) {
+      <div class="caixa">
+        <app-radio-group
+          label="Esta conta se repete. Mudar:"
+          [options]="escopos"
+          formControlName="escopo"
+        />
+        <p class="ajuda">As já pagas nunca mudam.</p>
+      </div>
+    }
+
+    <label class="campo">
+      Observação
+      <textarea formControlName="observacao"></textarea>
+    </label>
+
+    @if (erro(); as mensagem) {
+      <p class="erro">{{ mensagem }}</p>
+    }
+  </form>
+
+  <app-button modalFooter variant="ghost" [disabled]="salvando()" (click)="fechar()"
+    >Cancelar</app-button
+  >
+  <app-button modalFooter [disabled]="salvando()" (click)="salvar()">
+    {{ salvando() ? 'Salvando…' : conta ? 'Salvar alterações' : 'Lançar' }}
+  </app-button>
+</app-modal-shell>
