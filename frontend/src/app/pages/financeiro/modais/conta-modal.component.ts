@@ -12,7 +12,9 @@ import {
   paraApi,
 } from '../../../contracts/financeiro/financeiro.contracts';
 import { FinanceiroService } from '../../../services/financeiro/financeiro.service';
+import { opcoesDeCategoria, opcoesDeCentro } from '../../../contracts/financeiro/gestao.contracts';
 import { FornecedoresService } from '../../../services/fornecedores/fornecedores.service';
+import { GestaoFinanceiroService } from '../../../services/financeiro/gestao-financeiro.service';
 import { ModalShellComponent } from '../../../shared/overlay/modal-shell/modal-shell.component';
 import { ButtonComponent } from '../../../shared/ui/button/button.component';
 import { DatePickerComponent } from '../../../shared/ui/date-picker/date-picker.component';
@@ -86,9 +88,14 @@ export class ContaModalComponent {
   protected readonly erro = signal<string | null>(null);
   /** Só a pagar (GEN-111): boleto e PIX comparam o favorecido com ele. */
   protected readonly fornecedores = signal<readonly SelectOption[]>([]);
+  /** Plano de contas e centro de custo (GEN-112). Categoria obrigatória. */
+  protected readonly categorias = signal<readonly SelectOption[]>([]);
+  protected readonly centros = signal<readonly SelectOption[]>([]);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     fornecedor: [this.conta?.fornecedor ? String(this.conta.fornecedor.id) : ''],
+    categoria: [this.conta ? String(this.conta.categoria.id) : '', Validators.required],
+    centro_custo: [this.conta ? String(this.conta.centro_custo.id) : ''],
     descricao: [this.conta?.descricao ?? '', Validators.required],
     valor: [
       this.conta ? Number(this.conta.valor) : (null as number | null),
@@ -112,6 +119,15 @@ export class ContaModalComponent {
   protected readonly fim = computed(() => this.valores().fim);
 
   constructor() {
+    const gestao = inject(GestaoFinanceiroService);
+    gestao
+      .categorias()
+      .subscribe((g) =>
+        this.categorias.set(opcoesDeCategoria(g, this.natureza, this.conta?.categoria.id ?? null)),
+      );
+    gestao
+      .centros()
+      .subscribe((c) => this.centros.set(opcoesDeCentro(c, this.conta?.centro_custo.id ?? null)));
     if (this.natureza !== 'pagar') return;
     inject(FornecedoresService)
       .opcoes()
@@ -125,7 +141,7 @@ export class ContaModalComponent {
     return this.conta ? `Editar ${tipo}` : `Lançar ${tipo}`;
   }
 
-  protected campoInvalido(campo: 'descricao' | 'valor'): string | null {
+  protected campoInvalido(campo: 'descricao' | 'valor' | 'categoria'): string | null {
     const c = this.form.controls[campo];
     return c.touched && c.invalid ? 'Campo obrigatório.' : null;
   }
@@ -144,6 +160,8 @@ export class ContaModalComponent {
           vencimento: v.vencimento || null,
           observacao: v.observacao,
           escopo: v.escopo as Escopo,
+          categoria: Number(v.categoria),
+          centro_custo: v.centro_custo ? Number(v.centro_custo) : null,
           ...(this.natureza === 'pagar'
             ? { fornecedor: v.fornecedor ? Number(v.fornecedor) : null }
             : {}),
@@ -155,6 +173,8 @@ export class ContaModalComponent {
           vencimento: v.vencimento || null,
           observacao: v.observacao,
           fornecedor: v.fornecedor ? Number(v.fornecedor) : null,
+          categoria: Number(v.categoria),
+          centro_custo: v.centro_custo ? Number(v.centro_custo) : null,
           parcelas: v.forma === 'parcelas' ? (v.parcelas ?? 1) : 1,
           repeticao:
             v.forma === 'repete'

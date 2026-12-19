@@ -18,6 +18,21 @@
         formControlName="vencimento"
       />
     </div>
+    <div class="linha">
+      <app-select
+        label="Categoria *"
+        placeholder="Escolha"
+        [options]="categorias()"
+        formControlName="categoria"
+        [error]="campoInvalido('categoria')"
+      />
+      <app-select
+        label="Centro de custo"
+        placeholder="Geral"
+        [options]="centros()"
+        formControlName="centro_custo"
+      />
+    </div>
     @if (natureza === 'pagar') {
       <app-select
         label="Fornecedor"

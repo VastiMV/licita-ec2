@@ -2,6 +2,7 @@
  * `apps/financeiro/views_licitacao.py`. Dinheiro como texto ("1234.56"). */
 
 import { Situacao } from './financeiro.contracts';
+import { ItemEntregue } from './gestao.contracts';
 
 export type Esfera = '' | 'federal' | 'estadual' | 'municipal';
 export type Caminho = 'normal' | 'triangulacao';
@@ -71,7 +72,8 @@ export interface EntregaFinanceira {
   readonly previsto_para: string | null;
   readonly entregue_em: string | null;
   readonly nota_entregue_em: string | null;
-  readonly itens: unknown;
+  /** Quantidade entregue de cada item do Cotador (GEN-112). */
+  readonly itens: readonly ItemEntregue[] | null;
   readonly observacao: string;
   readonly valor: string;
   readonly previsao: string | null;

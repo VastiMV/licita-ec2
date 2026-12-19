@@ -10,6 +10,7 @@ import {
   PrazoRequest,
   TipoNota,
 } from '../../contracts/financeiro/licitacao.contracts';
+import { ItemEntregue } from '../../contracts/financeiro/gestao.contracts';
 import { ApiClient } from '../../core/api/api-client';
 import { ENDPOINTS } from '../../core/api/endpoints';
 
@@ -32,7 +33,11 @@ export class LicitacaoFinanceiroService {
   }
   marcarEntregue(
     id: number,
-    dados: { entregue_em: string; nota_entregue_em: string | null },
+    dados: {
+      entregue_em: string;
+      nota_entregue_em: string | null;
+      itens?: readonly ItemEntregue[];
+    },
   ): Observable<EntregaFinanceira> {
     return this.api.post(F.entregue(id), dados);
   }

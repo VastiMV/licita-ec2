@@ -335,7 +335,7 @@ class GestaoApiTests(APITestCase):
         self.assertEqual(self.client.delete(f"{self.URL}centros-custo/{geral}/").status_code, 400)
         fornecedor = Fornecedor.objects.create(nome="Fornecedor Exemplo", cnpj=FORNECEDOR)
         r = self.client.get(f"{self.URL}fornecedores/{fornecedor.pk}/")
-        self.assertEqual((r.status_code, r.data["em_aberto"]), (200, D("0.00")))
+        self.assertEqual((r.status_code, r.data["em_aberto"]), (200, "0.00"))
         self.assertEqual(self.client.get(f"{self.URL}licitacoes/999999/lucro/").status_code, 404)
 
     def test_baixa_com_valor_retido(self):

@@ -1,0 +1,114 @@
+<div class="pagina-topo">
+  <div>
+    <h1>Categorias e centros de custo</h1>
+    <p class="muted">
+      A categoria diz <strong>o que</strong> é a conta. O centro de custo diz
+      <strong>de quem</strong>: uma licitação ou o "Geral".
+    </p>
+  </div>
+</div>
+
+<section aria-labelledby="titulo-plano">
+  <div class="secao-topo">
+    <h2 id="titulo-plano">Plano de contas</h2>
+    <app-button variant="ghost" (click)="novoGrupo()"
+      ><app-icon name="plus" /> Novo grupo</app-button
+    >
+  </div>
+
+  @for (g of grupos(); track g.id) {
+    <div class="grupo">
+      <div class="grupo-topo">
+        <h3>{{ g.nome }}</h3>
+        <div class="botoes">
+          <app-button variant="ghost" (click)="renomear(g)">Renomear</app-button>
+          @if (!g.categorias.length) {
+            <app-button variant="ghost" (click)="apagarCategoria(g)">Apagar</app-button>
+          }
+          <app-button variant="ghost" (click)="novaCategoria(g)">
+            <app-icon name="plus" /> Categoria
+          </app-button>
+        </div>
+      </div>
+      <ul class="cartoes">
+        @for (c of g.categorias; track c.id) {
+          <li [class.inativa]="!c.ativa">
+            <div>
+              <strong>{{ c.nome }}</strong>
+              @if (c.do_sistema) {
+                <span class="etiqueta">Usada pelo sistema</span>
+              }
+              @if (!c.ativa) {
+                <span class="etiqueta">Desativada</span>
+              }
+              <p class="muted">{{ c.contas }} conta(s)</p>
+            </div>
+            <select
+              class="mover"
+              [attr.aria-label]="'Grupo de ' + c.nome"
+              (change)="mudarGrupo(c, $event)"
+            >
+              @for (opcao of gruposDoTipo(c); track opcao.id) {
+                <option [value]="opcao.id" [selected]="opcao.id === c.grupo">
+                  {{ opcao.nome }}
+                </option>
+              }
+            </select>
+            <div class="botoes">
+              <app-button variant="ghost" (click)="renomear(c)">Renomear</app-button>
+              @if (!c.do_sistema) {
+                @if (c.ativa) {
+                  <app-button variant="ghost" (click)="apagarCategoria(c)">Apagar</app-button>
+                } @else {
+                  <app-button variant="ghost" (click)="ativar(c, true)">Ativar</app-button>
+                }
+              }
+            </div>
+          </li>
+        } @empty {
+          <li class="vazio">Nenhuma categoria neste grupo.</li>
+        }
+      </ul>
+    </div>
+  }
+</section>
+
+<section aria-labelledby="titulo-centros">
+  <div class="secao-topo">
+    <h2 id="titulo-centros">Centros de custo</h2>
+    <app-button variant="ghost" (click)="novoCentro()"
+      ><app-icon name="plus" /> Novo centro</app-button
+    >
+  </div>
+  <p class="muted">Cada licitação ganha o seu sozinha, na primeira conta ligada a ela.</p>
+  <ul class="cartoes">
+    @for (c of centros(); track c.id) {
+      <li [class.inativa]="!c.ativo">
+        <div>
+          <strong>{{ c.nome }}</strong>
+          @if (c.geral) {
+            <span class="etiqueta">Despesas sem licitação</span>
+          }
+          @if (c.licitacao) {
+            <span class="etiqueta">Licitação</span>
+          }
+          @if (!c.ativo) {
+            <span class="etiqueta">Desativado</span>
+          }
+          <p class="muted">{{ c.contas }} conta(s)</p>
+        </div>
+        <span></span>
+        <div class="botoes">
+          <app-button variant="ghost" (click)="renomearCentro(c)">Renomear</app-button>
+          @if (!c.geral && !c.licitacao) {
+            @if (c.ativo) {
+              <app-button variant="ghost" (click)="apagarCentro(c)">Apagar</app-button>
+            } @else {
+              <app-button variant="ghost" (click)="ativarCentro(c, true)">Ativar</app-button>
+            }
+          }
+        </div>
+      </li>
+    }
+  </ul>
+</section>

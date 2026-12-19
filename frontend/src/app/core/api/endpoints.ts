@@ -133,6 +133,15 @@ export const ENDPOINTS = {
     confirmarBanco: (id: number) => `financeiro/entregas/${id}/confirmar-banco/`,
     aLigar: 'financeiro/a-ligar/',
     ligar: (documento: number) => `financeiro/a-ligar/${documento}/`,
+    // A gestão (GEN-112).
+    categorias: 'financeiro/categorias/',
+    categoria: (id: number) => `financeiro/categorias/${id}/`,
+    moverCategoria: (id: number) => `financeiro/categorias/${id}/mover/`,
+    centros: 'financeiro/centros-custo/',
+    centro: (id: number) => `financeiro/centros-custo/${id}/`,
+    moverCentro: (id: number) => `financeiro/centros-custo/${id}/mover/`,
+    fornecedor: (id: number) => `financeiro/fornecedores/${id}/`,
+    lucro: (licitacao: number) => `financeiro/licitacoes/${licitacao}/lucro/`,
   },
   fornecedores: {
     lista: 'fornecedores/',

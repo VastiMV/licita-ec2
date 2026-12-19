@@ -4,6 +4,9 @@ resumo do fornecedor e lucro da licitação. A regra mora em `gestao.py` e
 
 from __future__ import annotations
 
+import datetime as dt
+from decimal import Decimal
+
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.request import Request
@@ -24,6 +27,21 @@ def _erro(erro: Exception) -> Response:
     if isinstance(erro, gestao.EmUso):
         return Response({"detail": str(erro), "contas": erro.contas}, status=409)
     return Response({"detail": str(erro)}, status=400)
+
+
+def _texto(valor):
+    """Dinheiro e data como texto, igual ao resto da API do financeiro
+    ("100.00", "2026-03-02")."""
+
+    if isinstance(valor, Decimal):
+        return str(valor)
+    if isinstance(valor, dt.date):
+        return valor.isoformat()
+    if isinstance(valor, dict):
+        return {k: _texto(v) for k, v in valor.items()}
+    if isinstance(valor, (list, tuple)):
+        return [_texto(v) for v in valor]
+    return valor
 
 
 def _dados(cls, request: Request) -> dict:
@@ -202,9 +220,9 @@ class MoverCentroView(APIView):
 class FornecedorFinanceiroView(APIView):
     def get(self, request: Request, pk: int) -> Response:
         fornecedor = get_object_or_404(Fornecedor, pk=pk)
-        return Response(gestao.resumo_fornecedor(fornecedor, tenant_atual(request)))
+        return Response(_texto(gestao.resumo_fornecedor(fornecedor, tenant_atual(request))))
 
 
 class LucroView(APIView):
     def get(self, request: Request, pk: int) -> Response:
-        return Response(lucro(get_object_or_404(OportunidadeSalva, pk=pk)))
+        return Response(_texto(lucro(get_object_or_404(OportunidadeSalva, pk=pk))))

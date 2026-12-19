@@ -12,7 +12,9 @@ import {
   LicitacaoFinanceiro,
   TipoNota,
 } from '../../../contracts/financeiro/licitacao.contracts';
+import { LucroLicitacao } from '../../../contracts/financeiro/gestao.contracts';
 import { FinanceiroService } from '../../../services/financeiro/financeiro.service';
+import { GestaoFinanceiroService } from '../../../services/financeiro/gestao-financeiro.service';
 import { LicitacaoFinanceiroService } from '../../../services/financeiro/licitacao-financeiro.service';
 import { ModalService } from '../../../shared/overlay/modal.service';
 import { ButtonComponent } from '../../../shared/ui/button/button.component';
@@ -22,6 +24,11 @@ import { mensagemDeErro } from '../modais/conta-modal.component';
 import { BancoEscolhaDados, BancoEscolhaModalComponent } from './banco-escolha-modal.component';
 import { DataModalComponent, DataModalDados, DataModalResultado } from './data-modal.component';
 import { EntregaModalComponent, EntregaModalDados } from './entrega-modal.component';
+import {
+  EntregueModalComponent,
+  EntregueModalDados,
+  EntregueModalResultado,
+} from './entregue-modal.component';
 import { NotaModalComponent, NotaModalDados } from './nota-modal.component';
 
 const ETAPAS: Record<string, string> = {
@@ -44,6 +51,7 @@ export class LicitacaoFinanceiroPage implements OnInit {
   private readonly rota = inject(ActivatedRoute);
   private readonly service = inject(LicitacaoFinanceiroService);
   private readonly financeiro = inject(FinanceiroService);
+  private readonly gestao = inject(GestaoFinanceiroService);
   private readonly modal = inject(ModalService);
   private readonly toast = inject(ToastService);
 
@@ -53,6 +61,8 @@ export class LicitacaoFinanceiroPage implements OnInit {
   protected readonly dados = signal<LicitacaoFinanceiro | null>(null);
   protected readonly erro = signal(false);
   protected readonly salvandoPrazo = signal(false);
+  /** Lucro real × Cotador (GEN-112). */
+  protected readonly lucro = signal<LucroLicitacao | null>(null);
 
   /** O formulário do prazo, solto do `dados` até salvar. */
   protected prazoDias: number | null = null;
@@ -117,26 +127,29 @@ export class LicitacaoFinanceiroPage implements OnInit {
       .subscribe((ok) => ok && this.depois('Nota lançada.'));
   }
 
+  /** Marcar entregue e, depois, corrigir as quantidades de cada item. */
   protected marcarEntregue(entrega: EntregaFinanceira): void {
     this.modal
-      .abrir<DataModalResultado, DataModalDados>(DataModalComponent, {
-        titulo: 'A mercadoria foi entregue',
+      .abrir<EntregueModalResultado, EntregueModalDados>(EntregueModalComponent, {
         mensagem: `Entrega de ${reais(entrega.valor)}.`,
-        rotulo: 'Entregue em *',
-        valor: null,
-        rotulo2: 'Nota entregue ao órgão em',
-        ajuda2: 'Em branco: a mesma data da entrega. A previsão de recebimento conta daqui.',
+        entregue_em: entrega.entregue_em,
+        nota_entregue_em: entrega.nota_entregue_em,
+        itens: this.lucro()?.itens ?? [],
+        entregues: Array.isArray(entrega.itens) ? entrega.itens : [],
       })
       .subscribe((r) => {
         if (!r) return;
         this.executar(
-          this.service.marcarEntregue(entrega.id, {
-            entregue_em: r.data!,
-            nota_entregue_em: r.data2,
-          }),
-          'Entrega registrada.',
+          this.service.marcarEntregue(entrega.id, r),
+          entrega.situacao === 'entregue' ? 'Entrega atualizada.' : 'Entrega registrada.',
         );
       });
+  }
+
+  protected rotuloPercentual(percentual: string | null): string {
+    if (percentual === null) return '—';
+    const n = Number(percentual);
+    return `${n > 0 ? '+' : ''}${n.toLocaleString('pt-BR')}%`;
   }
 
   protected mudarPrevisao(entrega: EntregaFinanceira): void {
@@ -215,6 +228,10 @@ export class LicitacaoFinanceiroPage implements OnInit {
     this.service.resumo(this.numero()).subscribe({
       next: (d) => this.aplicar(d),
       error: () => this.erro.set(true),
+    });
+    this.gestao.lucro(this.numero()).subscribe({
+      next: (l) => this.lucro.set(l),
+      error: () => this.lucro.set(null),
     });
   }
 }

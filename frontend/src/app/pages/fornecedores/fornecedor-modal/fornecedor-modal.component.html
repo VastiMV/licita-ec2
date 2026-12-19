@@ -160,6 +160,10 @@
       </fieldset>
     </div>
 
+    @if (fornecedor; as f) {
+      <app-fornecedor-financeiro [fornecedor]="f.id" />
+    }
+
     @if (erroGeral(); as mensagem) {
       <p class="erro">{{ mensagem }}</p>
     }
