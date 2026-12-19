@@ -24,6 +24,7 @@ import { ModalShellComponent } from '../../../shared/overlay/modal-shell/modal-s
 import { ButtonComponent } from '../../../shared/ui/button/button.component';
 import { InputTextComponent } from '../../../shared/ui/input-text/input-text.component';
 import { SelectComponent } from '../../../shared/ui/select/select.component';
+import { FornecedorFinanceiroComponent } from './fornecedor-financeiro.component';
 import {
   documentoValido,
   mascararCep,
@@ -80,6 +81,7 @@ function validarDocumento(controle: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-fornecedor-modal',
   imports: [
+    FornecedorFinanceiroComponent,
     ReactiveFormsModule,
     ModalShellComponent,
     ButtonComponent,

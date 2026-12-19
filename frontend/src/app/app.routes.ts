@@ -165,6 +165,12 @@ export const routes: Routes = [
                 (m) => m.ContasBancariasPage,
               ),
           },
+          // Plano de contas e centros de custo (GEN-112).
+          {
+            path: 'categorias',
+            loadComponent: () =>
+              import('./pages/financeiro/categorias/categorias.page').then((m) => m.CategoriasPage),
+          },
           // O financeiro de uma licitação (GEN-110): empenhos, entregas e notas.
           {
             path: 'licitacoes/:id',

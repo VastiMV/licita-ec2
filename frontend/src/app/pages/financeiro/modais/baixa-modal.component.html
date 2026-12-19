@@ -145,6 +145,17 @@
       <app-input-number label="Multa" prefixo="R$" formControlName="multa" />
       <app-input-number label="Desconto" prefixo="R$" formControlName="desconto" />
     </div>
+    @if (!ePagar) {
+      <app-input-number
+        label="Valor retido pelo órgão"
+        prefixo="R$"
+        formControlName="valor_retido"
+      />
+      <p class="ajuda">
+        Só se o órgão descontou imposto na fonte. Não abate: a diferença continua a receber, e o
+        sino avisa a retenção.
+      </p>
+    }
     <p class="resumo">
       Mexe no banco: <strong>{{ reais(movimento()) }}</strong>
     </p>

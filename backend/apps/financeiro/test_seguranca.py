@@ -24,6 +24,7 @@ from apps.tenants.atual import tenant_atual
 from . import avisos, seguranca
 from . import servicos as s
 from .boleto import BoletoInvalido, ler
+from .gestao import categoria_do_papel
 from .licitacao import editar_previsao
 from .models import Conta, Evento
 from .test_licitacao import LicitacaoBase, nfe
@@ -152,7 +153,8 @@ class Base(TestCase):
 
     def conta(self, valor="4000.00", vencimento=dt.date(2026, 3, 20), fornecedor=True, descricao="NF 110 SupraPet"):
         return s.lancar_conta(self.tenant, self.user, natureza="pagar", descricao=descricao, valor=D(valor),
-                              vencimento=vencimento, fornecedor=self.fornecedor if fornecedor else None)[0]
+                              vencimento=vencimento, fornecedor=self.fornecedor if fornecedor else None,
+                              categoria=categoria_do_papel(self.tenant, "outras_despesas"))[0]
 
     def conferir(self, conta, **kw):
         dados = {"forma": "boleto", "linha": bancario(), "favorecido_nome": "SUPRAPET COMERCIO DE RACOES",
@@ -346,7 +348,8 @@ class ApiTests(Base, APITestCase):
 
     def test_fornecedor_na_conta_pela_api(self):
         r = self.client.post(self.URL + "contas/", {"natureza": "pagar", "descricao": "Aluguel", "valor": "900.00",
-                                                     "vencimento": "2026-03-10", "fornecedor": self.fornecedor.pk},
+                                                     "vencimento": "2026-03-10", "fornecedor": self.fornecedor.pk,
+                                                     "categoria": categoria_do_papel(self.tenant, "outras_despesas").pk},
                              format="json")
         self.assertEqual(r.status_code, 201, r.data)
         conta = Conta.objects.get(pk=r.data[0]["id"])

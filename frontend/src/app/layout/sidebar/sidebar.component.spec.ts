@@ -99,6 +99,7 @@ describe('SidebarComponent', () => {
       'Contas a pagar',
       'Contas a receber',
       'Contas bancárias',
+      'Categorias e centros',
       'Empresas',
       'Fornecedores',
       'Produtos',
@@ -140,8 +141,8 @@ describe('SidebarComponent', () => {
     fixture = TestBed.createComponent(SidebarComponent);
     fixture.detectChanges();
 
-    // 26 + os 4 do Financeiro (GEN-109).
-    expect(itens().length).toBe(30);
+    // 26 + os 4 do Financeiro (GEN-109) + Categorias e centros (GEN-112).
+    expect(itens().length).toBe(31);
   });
 
   it('Configurações só aparece para administrador', () => {

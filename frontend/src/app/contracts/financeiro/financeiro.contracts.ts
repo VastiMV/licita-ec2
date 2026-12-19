@@ -112,6 +112,8 @@ export interface Baixa {
   readonly movimento: string;
   /** Como foi pago (GEN-111); vazio nas antigas e nos recebimentos. */
   readonly forma: FormaPagamento | '';
+  /** Recebimento (GEN-112): o que o órgão reteve. Não abate. */
+  readonly valor_retido: string;
   readonly desfeita_em: string | null;
   readonly motivo_desfazer: string;
 }
@@ -141,6 +143,9 @@ export interface Conta {
   readonly motivo_cancelamento: string;
   /** Quem recebe (GEN-111). Boleto e PIX só pagam com ele. */
   readonly fornecedor: FornecedorDaConta | null;
+  /** Plano de contas e centro de custo (GEN-112). */
+  readonly categoria: { readonly id: number; readonly nome: string };
+  readonly centro_custo: { readonly id: number; readonly nome: string };
   /** A chave PIX do cadastro do fornecedor, quando houver. */
   readonly sugestao_pix?: { readonly chave: string; readonly fornecedor: string } | null;
   readonly baixas?: readonly Baixa[];
@@ -160,6 +165,9 @@ export interface ContaRequest {
     readonly ocorrencias: number | null;
   } | null;
   readonly fornecedor?: number | null;
+  readonly categoria: number | null;
+  /** Vazio = "Geral". */
+  readonly centro_custo?: number | null;
 }
 
 export interface ContaEdicao {
@@ -169,6 +177,8 @@ export interface ContaEdicao {
   readonly observacao: string;
   readonly escopo: Escopo;
   readonly fornecedor?: number | null;
+  readonly categoria?: number | null;
+  readonly centro_custo?: number | null;
 }
 
 export interface BaixaRequest {
@@ -181,6 +191,7 @@ export interface BaixaRequest {
   readonly juros: string;
   readonly multa: string;
   readonly desconto: string;
+  readonly valor_retido?: string;
 }
 
 export interface EventoConta {

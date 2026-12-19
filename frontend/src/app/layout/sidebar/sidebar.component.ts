@@ -209,6 +209,7 @@ const MENU: readonly Entrada[] = [
       { path: '/financeiro/pagar', label: 'Contas a pagar', icon: 'arrow-up' },
       { path: '/financeiro/receber', label: 'Contas a receber', icon: 'download' },
       { path: '/financeiro/contas-bancarias', label: 'Contas bancárias', icon: 'empresas' },
+      { path: '/financeiro/categorias', label: 'Categorias e centros', icon: 'menu' },
     ],
   },
   { tipo: 'linha' },

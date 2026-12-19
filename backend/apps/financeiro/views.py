@@ -39,6 +39,8 @@ from .models import (
     ZERO,
     AnexoConta,
     Baixa,
+    Categoria,
+    CentroCusto,
     ConferenciaPagamento,
     Conta,
     ContaBancaria,
@@ -214,6 +216,7 @@ def _baixa_json(b: Baixa) -> dict:
         "desconto": str(b.desconto),
         "movimento": str(b.movimento),
         "forma": b.forma,
+        "valor_retido": str(b.valor_retido),
         "desfeita_em": b.desfeita_em,
         "motivo_desfazer": b.motivo_desfazer,
     }
@@ -247,6 +250,8 @@ def _conta_json(conta: Conta, completo: bool = False) -> dict:
         "motivo_cancelamento": conta.motivo_cancelamento,
         "fornecedor": _fornecedor_json(seguranca.fornecedor_da_conta(conta)),
         "sugestao_pix": seguranca.sugestao_pix(conta),
+        "categoria": {"id": conta.categoria_id, "nome": conta.categoria.nome},
+        "centro_custo": {"id": conta.centro_custo_id, "nome": conta.centro_custo.nome},
     }
     if completo:
         dados["baixas"] = [_baixa_json(b) for b in conta.baixas.select_related("conta_bancaria").order_by("data", "pk")]
@@ -269,6 +274,8 @@ class ContaEntrada(serializers.Serializer):
     observacao = serializers.CharField(required=False, allow_blank=True, default="")
     repeticao = RepeticaoEntrada(required=False, allow_null=True, default=None)
     fornecedor = serializers.IntegerField(required=False, allow_null=True, default=None)
+    categoria = serializers.IntegerField(required=False, allow_null=True, default=None)
+    centro_custo = serializers.IntegerField(required=False, allow_null=True, default=None)
 
 
 class ContaEdicao(serializers.Serializer):
@@ -277,6 +284,8 @@ class ContaEdicao(serializers.Serializer):
     vencimento = serializers.DateField(required=False, allow_null=True)
     observacao = serializers.CharField(required=False, allow_blank=True)
     fornecedor = serializers.IntegerField(required=False, allow_null=True)
+    categoria = serializers.IntegerField(required=False, allow_null=True)
+    centro_custo = serializers.IntegerField(required=False, allow_null=True)
     escopo = serializers.ChoiceField(
         choices=[servicos.Escopo.ESTA, servicos.Escopo.PROXIMAS, servicos.Escopo.NAO_PAGAS],
         required=False, default=servicos.Escopo.ESTA,
@@ -284,7 +293,9 @@ class ContaEdicao(serializers.Serializer):
 
 
 def _contas(request: Request):
-    return Conta.objects.do_tenant(tenant_atual(request)).select_related("regra", "fornecedor", "nota__fornecedor")
+    return Conta.objects.do_tenant(tenant_atual(request)).select_related(
+        "regra", "fornecedor", "nota__fornecedor", "categoria", "centro_custo"
+    )
 
 
 def _filtrar(request: Request, contas):
@@ -301,6 +312,9 @@ def _filtrar(request: Request, contas):
                 pass
     if p.get("conta_bancaria"):
         contas = contas.filter(baixas__conta_bancaria_id=p["conta_bancaria"], baixas__desfeita_em__isnull=True)
+    for campo in ("categoria", "centro_custo"):
+        if p.get(campo, "").isdigit():
+            contas = contas.filter(**{f"{campo}_id": int(p[campo])})
     contas = contas.distinct().order_by("vencimento", "pk")
     situacoes = set(filter(None, p.get("situacao", "").split(",")))
     if situacoes:
@@ -319,6 +333,8 @@ class ContasView(APIView):
         dados = _dados(ContaEntrada, request)
         repeticao = dados.pop("repeticao")
         dados["fornecedor"] = _fornecedor(dados["fornecedor"])
+        dados["categoria"] = _categoria(request, dados["categoria"])
+        dados["centro_custo"] = _centro(request, dados["centro_custo"])
         try:
             contas = servicos.lancar_conta(
                 tenant_atual(request), request.user,
@@ -338,6 +354,10 @@ class ContaView(APIView):
         dados = _dados(ContaEdicao, request)
         if "fornecedor" in dados:
             dados["fornecedor"] = _fornecedor(dados["fornecedor"])
+        if "categoria" in dados:
+            dados["categoria"] = _categoria(request, dados["categoria"])
+        if "centro_custo" in dados:
+            dados["centro_custo"] = _centro(request, dados["centro_custo"])
         try:
             alteradas = servicos.editar_conta(conta, request.user, **dados)
         except ErroFinanceiro as erro:
@@ -355,6 +375,7 @@ class BaixaEntrada(serializers.Serializer):
     juros = Dinheiro(required=False, default=ZERO)
     multa = Dinheiro(required=False, default=ZERO)
     desconto = Dinheiro(required=False, default=ZERO)
+    valor_retido = Dinheiro(required=False, default=ZERO)
 
 
 class BaixasView(APIView):
@@ -498,6 +519,14 @@ class CalendarioView(APIView):
 
 
 # ---------- Segurança (GEN-111) ----------
+
+
+def _categoria(request: Request, pk: int | None):
+    return get_object_or_404(Categoria.objects.do_tenant(tenant_atual(request)), pk=pk) if pk else None
+
+
+def _centro(request: Request, pk: int | None):
+    return get_object_or_404(CentroCusto.objects.do_tenant(tenant_atual(request)), pk=pk) if pk else None
 
 
 def _fornecedor(pk: int | None):

@@ -115,7 +115,7 @@ manifests já usam esse nome; o valor `licita` que aparecia aqui antes nunca foi
 | `fornecedores` | model `Fornecedor` — o cadastro compartilhado de quem a empresa compra para revender; é a base que o Cotador amarra a cada item |
 | `produtos` | Fabricante › Marca › Modelo, a afinidade fornecedor↔fabricante e a tabela de preços (`PrecoFornecedor`) que o Cotador alimenta |
 | `propostas` | a etapa depois do Cotador: a proposta em Word (modelo do cliente), os documentos de habilitação conferidos e os arquivos da licitação |
-| `financeiro` | contas a pagar e a receber, contas bancárias, transferências, repetição e o calendário (GEN-109). A regra mora em `servicos.py`; toda escrita grava um `Evento` (histórico). Financeiro da licitação (GEN-110): `licitacao.py` (empenho, entregas, notas, Portal, andamento da Torre), `previsao.py` (dias úteis com `holidays`), `notas.py` (XML da NF-e/CT-e com `defusedxml`), `sinais.py` (empenho gravado vira conta) e `views_licitacao.py`. Segurança e avisos (GEN-111): `boleto.py` (lê a linha digitável, código próprio, ADR-004), `seguranca.py` (conferência do favorecido e do boleto antes de pagar) e `avisos.py` (avisos na hora e o processo das 7h50). Ver `DOMINIO.md`, seções "Financeiro — base", "Financeiro — licitação" e "Financeiro — segurança e avisos", e `docs/specs/financeiro-*` |
+| `financeiro` | contas a pagar e a receber, contas bancárias, transferências, repetição e o calendário (GEN-109). A regra mora em `servicos.py`; toda escrita grava um `Evento` (histórico). Financeiro da licitação (GEN-110): `licitacao.py` (empenho, entregas, notas, Portal, andamento da Torre), `previsao.py` (dias úteis com `holidays`), `notas.py` (XML da NF-e/CT-e com `defusedxml`), `sinais.py` (empenho gravado vira conta) e `views_licitacao.py`. Segurança e avisos (GEN-111): `boleto.py` (lê a linha digitável, código próprio, ADR-004), `seguranca.py` (conferência do favorecido e do boleto antes de pagar) e `avisos.py` (avisos na hora e o processo das 7h50). Gestão (GEN-112): `gestao.py` (plano de contas, centros de custo, retenção, resumo do fornecedor), `lucro.py` (lucro previsto × real, com `apps/cotador/formulas.py`) e `views_gestao.py`. Ver `DOMINIO.md`, seções "Financeiro — base", "Financeiro — licitação", "Financeiro — segurança e avisos" e "Financeiro — gestão", e `docs/specs/financeiro-*` |
 | `capag` | nota CAPAG (Tesouro) de municípios e estados — o selo do card |
 | `cotador` | formação de preço de uma oportunidade (`Cotacao`/`ItemCotacao`/`OfertaFornecedor`), a conta em `formulas.py` e a proposta em .xlsx (`planilha.py`). App próprio, e não um campo novo no cotador antigo de `licitacoes`: os dois respondem perguntas diferentes e os nomes de campo colidiriam — ver a docstring de `apps/cotador/models.py` |
 | `filtros`, `alertas` | **saíram do plano** (`feat-remover-legado`, 20/09/2026). O aviso ao usuário passa a ser o sino do Licita e o Telegram, alimentados pela Sentinela e pelas sincronias — ver `TORRE.md` |
@@ -132,7 +132,9 @@ manifests já usam esse nome; o valor `licita` que aparecia aqui antes nunca foi
   `empresas/`, `fornecedores/`, `produtos/`, `financeiro/` (calendário,
   contas a pagar e a receber, contas bancárias — GEN-109; o financeiro da
   licitação em `financeiro/licitacao/` — GEN-110; a conferência do
-  favorecido no modal de pagar — GEN-111), `configuracoes/`,
+  favorecido no modal de pagar — GEN-111; categorias e centros de custo em
+  `financeiro/categorias/` e o lucro na página da licitação — GEN-112),
+  `configuracoes/`,
   `auth/`.
 - `layout/`: o menu (`sidebar/`, com a contagem por etapa), o topo
   (`navbar/` + `topo-status/`: empresa, Radar, Sentinela, sino) e o `shell/`.

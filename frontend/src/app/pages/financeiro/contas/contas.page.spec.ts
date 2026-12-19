@@ -25,6 +25,8 @@ const CONTA: Conta = {
   cancelada_em: null,
   motivo_cancelamento: '',
   fornecedor: null,
+  categoria: { id: 1, nome: 'Outras despesas' },
+  centro_custo: { id: 1, nome: 'Geral' },
 };
 
 describe('ContasPage', () => {

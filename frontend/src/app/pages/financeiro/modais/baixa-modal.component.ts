@@ -87,6 +87,7 @@ export class BaixaModalComponent {
     juros: [null as number | null],
     multa: [null as number | null],
     desconto: [null as number | null],
+    valor_retido: [null as number | null],
   });
 
   private readonly v = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
@@ -193,6 +194,7 @@ export class BaixaModalComponent {
         juros: paraApi(v.juros),
         multa: paraApi(v.multa),
         desconto: paraApi(v.desconto),
+        valor_retido: this.ePagar ? '0.00' : paraApi(v.valor_retido),
       })
       .subscribe({
         next: () => this.ref.close(true),

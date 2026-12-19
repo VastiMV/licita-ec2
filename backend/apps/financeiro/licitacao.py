@@ -30,8 +30,8 @@ from apps.fornecedores.models import Fornecedor
 from apps.licitacoes.models import DocumentoFinanceiro, Entrega, OportunidadeSalva
 from apps.tenants.atual import tenant_atual
 
-from . import servicos
-from .models import ZERO, Conta, ContaBancaria, ContaEmpenho, EntregaFinanceira, Evento, NotaFiscal
+from . import gestao, servicos
+from .models import ZERO, Categoria, Conta, ContaBancaria, ContaEmpenho, EntregaFinanceira, Evento, NotaFiscal
 from .notas import NotaLida
 from .previsao import prever
 
@@ -72,9 +72,12 @@ def garantir_conta_empenho(doc: DocumentoFinanceiro) -> ContaEmpenho | None:
         return None
     conta = ContaEmpenho.objects.filter(documento=doc).first()
     if conta is None:
-        return ContaEmpenho.objects.create(
+        conta = ContaEmpenho.objects.create(
             tenant=tenant_atual(), documento=doc, oportunidade_id=doc.oportunidade_id, valor=doc.valor
         )
+        # GEN-112, critério 2: a licitação ganha o centro de custo já aqui.
+        gestao.centro_da_licitacao(conta.oportunidade, conta.tenant)
+        return conta
     if conta.valor != doc.valor and doc.valor >= entregue(conta):
         conta.valor = doc.valor
         conta.save(update_fields=["valor"])
@@ -139,7 +142,10 @@ def marcar_entregue(entrega: EntregaFinanceira, usuario, *, entregue_em: dt.date
         entrega.entregue_em = entregue_em
         entrega.nota_entregue_em = nota_entregue_em or entregue_em
         if itens is not None:
-            entrega.itens = itens
+            # GEN-112: quantidade de cada item do Cotador (tributos do lucro real).
+            from .lucro import validar_itens
+
+            entrega.itens = validar_itens(entrega.conta_empenho.oportunidade, itens)
         if entrega.entrega_id is None:
             venda = entrega.notas.filter(tipo=Tipo.VENDA).first()
             entrega.entrega = Entrega.objects.create(
@@ -286,6 +292,8 @@ def lancar_nota(conta: ContaEmpenho, usuario, *, tipo: str, nota: NotaLida,
         elif tipo == Tipo.VENDA:
             entrega.conta_receber = Conta.objects.create(
                 tenant=tenant, natureza=Conta.Natureza.RECEBER, valor=nota.valor, vencimento=entrega.previsao,
+                categoria=gestao.categoria_do_papel(tenant, Categoria.Papel.VENDA),
+                centro_custo=gestao.centro_da_licitacao(conta.oportunidade, tenant),
                 descricao=f"Empenho {conta.documento.numero} · NF {nota.numero} · {_rotulo(entrega)}"[:255],
                 criada_por=servicos._usuario_valido(usuario),
             )
@@ -329,11 +337,14 @@ def _contas_a_pagar(registro: NotaFiscal, entrega: EntregaFinanceira, usuario, n
     vencimentos = _vencimentos(nota, registro.fornecedor)
     rotulo = "Frete" if registro.tipo == Tipo.FRETE else "NF"
     base = f"{rotulo} {nota.numero} · {nota.emitente_nome or nota.emitente_cnpj} · {_rotulo(entrega)}"
+    papel = Categoria.Papel.FRETE if registro.tipo == Tipo.FRETE else Categoria.Papel.PRODUTO
+    categoria = gestao.categoria_do_papel(registro.tenant, papel)
+    centro = gestao.centro_da_licitacao(entrega.conta_empenho.oportunidade, registro.tenant)
     contas, grupo = [], None
     for numero, (vencimento, valor) in enumerate(vencimentos, start=1):
         conta = Conta(
             tenant=registro.tenant, natureza=Conta.Natureza.PAGAR, valor=valor, vencimento=vencimento, nota=registro,
-            fornecedor=registro.fornecedor,
+            fornecedor=registro.fornecedor, categoria=categoria, centro_custo=centro,
             descricao=(base if len(vencimentos) == 1 else f"{base} ({numero}/{len(vencimentos)})")[:255],
             parcela=numero, parcelas=len(vencimentos), criada_por=servicos._usuario_valido(usuario),
         )
@@ -445,7 +456,10 @@ def baixar_pagamento_do_orgao(entrega: EntregaFinanceira, usuario, banco: ContaB
     if aberto <= 0:
         return None
     valor = min(aberto, entrega.pagamento.valor or aberto)
-    return servicos.baixar(conta, usuario, conta_bancaria=banco, data=entrega.pagamento.data or hoje(), valor=valor)
+    # GEN-112: o órgão pagou menos que a nota → a diferença é o retido. Não
+    # abate: fica em aberto, e o sino avisa (decisão de 19/12/2026).
+    return servicos.baixar(conta, usuario, conta_bancaria=banco, data=entrega.pagamento.data or hoje(), valor=valor,
+                           valor_retido=aberto - valor)
 
 
 def falta_banco(entrega: EntregaFinanceira) -> bool:

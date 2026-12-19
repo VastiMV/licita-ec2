@@ -21,6 +21,13 @@ class TenantAtualTests(TestCase):
         self.assertEqual(tenant_atual(request=object()), tenant_atual())
 
     def test_banco_sem_o_tenant_falha_explicitamente(self):
+        # Desde o GEN-112 a migração semeia o plano de contas e o centro
+        # "Geral" de cada tenant (FK protegida): sai primeiro.
+        from apps.financeiro.models import Categoria, CentroCusto
+
+        Categoria.objects.filter(grupo__isnull=False).delete()
+        Categoria.objects.all().delete()
+        CentroCusto.objects.all().delete()
         Tenant.objects.all().delete()
         with self.assertRaises(ImproperlyConfigured):
             tenant_atual()

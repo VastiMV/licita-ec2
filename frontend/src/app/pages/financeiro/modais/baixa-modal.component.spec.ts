@@ -24,6 +24,8 @@ const CONTA: Conta = {
   motivo_cancelamento: '',
   fornecedor: { id: 3, nome: 'SupraPet Comércio de Rações Ltda', cnpj: '45723174000110' },
   sugestao_pix: { chave: 'pix@fornecedor.com', fornecedor: 'SupraPet' },
+  categoria: { id: 1, nome: 'Outras despesas' },
+  centro_custo: { id: 1, nome: 'Geral' },
 };
 
 function conferencia(
@@ -200,5 +202,26 @@ describe('BaixaModalComponent (GEN-111)', () => {
     expect(t.el.textContent).not.toContain('Como vai pagar');
     t.clicar('Receber');
     expect(t.service.baixar).toHaveBeenCalledWith(5, expect.objectContaining({ forma: '' }));
+  });
+
+  it('GEN-112: recebimento manda o valor retido; conta a pagar manda zero', () => {
+    const t = montar({ ...CONTA, natureza: 'receber' });
+    expect(t.el.textContent).toContain('retido');
+    t.fixture.componentInstance['form'].patchValue({ valor_retido: 150 });
+    t.clicar('Receber');
+    expect(t.service.baixar).toHaveBeenCalledWith(
+      5,
+      expect.objectContaining({ valor_retido: '150.00' }),
+    );
+
+    TestBed.resetTestingModule();
+    const p = montar();
+    expect(p.el.textContent).not.toContain('retido');
+    p.escolher('transferencia');
+    p.clicar('Pagar');
+    expect(p.service.baixar).toHaveBeenCalledWith(
+      5,
+      expect.objectContaining({ valor_retido: '0.00' }),
+    );
   });
 });

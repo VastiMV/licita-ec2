@@ -34,6 +34,50 @@
     }
   }
 
+  @if (lucro(); as l) {
+    <section class="bloco lucro" aria-labelledby="titulo-lucro">
+      <div class="lucro-topo">
+        <h2 id="titulo-lucro">Lucro: previsto × real</h2>
+        @if (l.parcial) {
+          <span class="selo parcial" title="Ainda há conta em aberto nesta licitação">Parcial</span>
+        }
+      </div>
+      @if (!l.tem_cotacao) {
+        <p class="muted">Sem cotação no Cotador: o previsto fica zerado.</p>
+      }
+      <table>
+        <caption class="muted">
+          Previsto = Cotador. Real = o que o órgão pagou e as contas do centro de custo{{
+            l.centro_custo ? ' "' + l.centro_custo.nome + '"' : ''
+          }}.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Parte</th>
+            <th scope="col">Previsto</th>
+            <th scope="col">Real</th>
+            <th scope="col">Diferença</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (linha of l.linhas; track linha.parte) {
+            <tr [class.total]="linha.parte === 'lucro'">
+              <th scope="row">{{ linha.rotulo }}</th>
+              <td>{{ reais(linha.previsto) }}</td>
+              <td>{{ reais(linha.real) }}</td>
+              <td [class.negativo]="+linha.diferenca < 0">
+                {{ reais(linha.diferenca) }} ({{ rotuloPercentual(linha.percentual) }})
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (l.parcial) {
+        <p class="ajuda">Ainda há conta em aberto: o real vai mudar até tudo ser pago.</p>
+      }
+    </section>
+  }
+
   <section class="bloco">
     <h2>Prazo de pagamento do edital</h2>
     <div class="prazo">
@@ -184,6 +228,8 @@
             >
             @if (e.situacao === 'prevista') {
               <app-button variant="ghost" (click)="marcarEntregue(e)">Marcar entregue</app-button>
+            } @else if (lucro()?.itens?.length) {
+              <app-button variant="ghost" (click)="marcarEntregue(e)">Itens entregues</app-button>
             }
           </div>
         </article>
