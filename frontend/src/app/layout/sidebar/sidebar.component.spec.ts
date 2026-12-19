@@ -39,7 +39,15 @@ describe('SidebarComponent', () => {
     fixture.detectChanges();
   });
 
-  const SECOES = ['Preparar', 'Disputar', 'Contratar', 'Receber', 'Relatórios', 'Cadastros'];
+  const SECOES = [
+    'Preparar',
+    'Disputar',
+    'Contratar',
+    'Receber',
+    'Relatórios',
+    'Financeiro',
+    'Cadastros',
+  ];
 
   const secoes = () =>
     fixture.debugElement
@@ -87,6 +95,10 @@ describe('SidebarComponent', () => {
       'Descartadas',
       'Propostas (PDF)',
       'Mês a mês',
+      'Calendário',
+      'Contas a pagar',
+      'Contas a receber',
+      'Contas bancárias',
       'Empresas',
       'Fornecedores',
       'Produtos',
@@ -104,6 +116,8 @@ describe('SidebarComponent', () => {
       '/torre/estagio/disputar',
       '/torre/estagio/contratar',
       '/torre/estagio/receber',
+      // O título do Financeiro abre o calendário (GEN-109).
+      '/financeiro/calendario',
     ]);
   });
 
@@ -126,7 +140,8 @@ describe('SidebarComponent', () => {
     fixture = TestBed.createComponent(SidebarComponent);
     fixture.detectChanges();
 
-    expect(itens().length).toBe(26);
+    // 26 + os 4 do Financeiro (GEN-109).
+    expect(itens().length).toBe(30);
   });
 
   it('Configurações só aparece para administrador', () => {

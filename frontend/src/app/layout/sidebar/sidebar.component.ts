@@ -199,6 +199,19 @@ const MENU: readonly Entrada[] = [
     itens: [{ path: '/relatorios', label: 'Mês a mês', icon: 'spreadsheet' }],
   },
   { tipo: 'linha' },
+  // O financeiro-base (GEN-109).
+  {
+    tipo: 'secao',
+    label: 'Financeiro',
+    path: '/financeiro/calendario',
+    itens: [
+      { path: '/financeiro/calendario', label: 'Calendário', icon: 'calendar' },
+      { path: '/financeiro/pagar', label: 'Contas a pagar', icon: 'arrow-up' },
+      { path: '/financeiro/receber', label: 'Contas a receber', icon: 'download' },
+      { path: '/financeiro/contas-bancarias', label: 'Contas bancárias', icon: 'empresas' },
+    ],
+  },
+  { tipo: 'linha' },
   // Os cadastros que o Cotador usa: com quem eu disputo, de quem eu compro
   // e o que eu vendo.
   {

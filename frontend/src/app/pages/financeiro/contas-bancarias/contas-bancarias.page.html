@@ -1,0 +1,71 @@
+<div class="pagina-topo">
+  <div>
+    <h1>Contas bancárias</h1>
+    <p class="muted">
+      Onde o dinheiro está. Todo pagamento e recebimento sai ou entra numa destas contas.
+    </p>
+  </div>
+  <div class="acoes">
+    <app-button variant="ghost" (click)="transferir()">Transferir</app-button>
+    <app-button (click)="nova()">
+      <app-icon name="plus" />
+      Nova conta
+    </app-button>
+  </div>
+</div>
+
+<p class="total">
+  Saldo total hoje: <strong [class.negativo]="total() < 0">{{ reais(total()) }}</strong>
+</p>
+
+<ul class="cartoes">
+  @for (c of contas(); track c.id) {
+    <li [class.inativa]="!c.ativa">
+      <div>
+        <strong>{{ c.nome }}</strong>
+        @if (!c.ativa) {
+          <span class="etiqueta">Desativada</span>
+        }
+        <p class="muted">
+          Saldo inicial {{ reais(c.saldo_inicial) }} em {{ dataBr(c.data_saldo_inicial) }}
+        </p>
+      </div>
+      <div class="saldo" [class.negativo]="+c.saldo_atual < 0">{{ reais(c.saldo_atual) }}</div>
+      <div class="botoes">
+        <app-button variant="ghost" (click)="editar(c)">Editar</app-button>
+        @if (c.ativa) {
+          <app-button variant="ghost" (click)="remover(c)">{{
+            c.tem_movimento ? 'Desativar' : 'Apagar'
+          }}</app-button>
+        }
+      </div>
+    </li>
+  } @empty {
+    <li class="vazio">Nenhuma conta bancária. Comece cadastrando a primeira.</li>
+  }
+</ul>
+
+<h2>Transferências</h2>
+<ul class="cartoes">
+  @for (t of transferencias(); track t.id) {
+    <li [class.inativa]="t.desfeita_em">
+      <div>
+        <strong>{{ t.origem.nome }} → {{ t.destino.nome }}</strong>
+        <p class="muted">
+          {{ dataBr(t.data) }}{{ t.descricao ? ' · ' + t.descricao : '' }}
+          @if (t.desfeita_em) {
+            · Desfeita: {{ t.motivo_desfazer }}
+          }
+        </p>
+      </div>
+      <div class="saldo">{{ reais(t.valor) }}</div>
+      <div class="botoes">
+        @if (!t.desfeita_em) {
+          <app-button variant="ghost" (click)="desfazer(t)">Desfazer</app-button>
+        }
+      </div>
+    </li>
+  } @empty {
+    <li class="vazio">Nenhuma transferência.</li>
+  }
+</ul>

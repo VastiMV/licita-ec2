@@ -135,6 +135,38 @@ export const routes: Routes = [
           })),
         ],
       },
+      // O financeiro-base (GEN-109): contas a pagar e a receber, bancos e o
+      // calendário com o saldo previsto (docs/specs/financeiro-base).
+      {
+        path: 'financeiro',
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'calendario' },
+          {
+            path: 'calendario',
+            loadComponent: () =>
+              import('./pages/financeiro/calendario/calendario.page').then((m) => m.CalendarioPage),
+          },
+          {
+            path: 'pagar',
+            data: { natureza: 'pagar' },
+            loadComponent: () =>
+              import('./pages/financeiro/contas/contas.page').then((m) => m.ContasPage),
+          },
+          {
+            path: 'receber',
+            data: { natureza: 'receber' },
+            loadComponent: () =>
+              import('./pages/financeiro/contas/contas.page').then((m) => m.ContasPage),
+          },
+          {
+            path: 'contas-bancarias',
+            loadComponent: () =>
+              import('./pages/financeiro/contas-bancarias/contas-bancarias.page').then(
+                (m) => m.ContasBancariasPage,
+              ),
+          },
+        ],
+      },
       {
         path: 'empresas',
         loadComponent: () => import('./pages/empresas/empresas.page').then((m) => m.EmpresasPage),

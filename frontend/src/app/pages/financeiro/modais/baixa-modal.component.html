@@ -1,0 +1,44 @@
+<app-modal-shell [titulo]="verbo + ': ' + conta.descricao" (fechar)="fechar()">
+  <form [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+    <p class="resumo">
+      Em aberto: <strong>{{ reais(conta.em_aberto) }}</strong
+      >. Pode pagar só uma parte: o resto continua em aberto.
+    </p>
+    @if (bancos().length === 0) {
+      <p class="erro">Cadastre uma conta bancária antes (Financeiro › Contas bancárias).</p>
+    }
+    <app-select
+      label="Conta bancária *"
+      placeholder="Escolha"
+      [options]="bancos()"
+      formControlName="conta_bancaria"
+      [error]="campo('conta_bancaria')"
+    />
+    <div class="linha">
+      <app-date-picker label="Data *" formControlName="data" [error]="campo('data')" />
+      <app-input-number
+        label="Valor que abate *"
+        prefixo="R$"
+        formControlName="valor"
+        [error]="campo('valor')"
+      />
+    </div>
+    <div class="linha">
+      <app-input-number label="Juros" prefixo="R$" formControlName="juros" />
+      <app-input-number label="Multa" prefixo="R$" formControlName="multa" />
+      <app-input-number label="Desconto" prefixo="R$" formControlName="desconto" />
+    </div>
+    <p class="resumo">
+      Mexe no banco: <strong>{{ reais(movimento()) }}</strong>
+    </p>
+    @if (erro(); as mensagem) {
+      <p class="erro">{{ mensagem }}</p>
+    }
+  </form>
+  <app-button modalFooter variant="ghost" [disabled]="salvando()" (click)="fechar()"
+    >Cancelar</app-button
+  >
+  <app-button modalFooter [disabled]="salvando()" (click)="salvar()">{{
+    salvando() ? 'Salvando…' : verbo
+  }}</app-button>
+</app-modal-shell>

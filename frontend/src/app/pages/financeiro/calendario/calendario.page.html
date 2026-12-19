@@ -1,0 +1,109 @@
+<div class="pagina-topo">
+  <div>
+    <h1>Calendário financeiro</h1>
+    <p class="muted">
+      Por dia: <span class="entrada">entradas</span>, <span class="saida">saídas</span> e o saldo.
+      Dias que já passaram mostram o que aconteceu; de hoje em diante, o previsto. Dia vermelho =
+      saldo negativo.
+    </p>
+  </div>
+</div>
+
+<div class="navegacao">
+  <button type="button" (click)="mudarMes(-1)" aria-label="Mês anterior">
+    <app-icon name="chevron-left" />
+  </button>
+  <h2>{{ titulo() }}</h2>
+  <button type="button" (click)="mudarMes(1)" aria-label="Próximo mês">
+    <app-icon name="chevron-right" />
+  </button>
+  <button type="button" class="hoje" (click)="hoje()">Hoje</button>
+  @if (dados(); as d) {
+    <span class="saldo-hoje"
+      >Saldo hoje: <strong>{{ reais(d.saldo_atual) }}</strong></span
+    >
+  }
+</div>
+
+@if (erro()) {
+  <p class="erro">Não foi possível carregar o calendário agora.</p>
+}
+
+@if (dados(); as d) {
+  <div class="grade" role="grid">
+    @for (s of semana; track s) {
+      <div class="cabecalho" role="columnheader">{{ s }}</div>
+    }
+    @for (v of vazios(); track $index) {
+      <div class="vazio"></div>
+    }
+    @for (dia of d.dias; track dia.data) {
+      <button
+        type="button"
+        class="dia"
+        role="gridcell"
+        [class.negativo]="dia.negativo"
+        [class.passado]="dia.realizado"
+        [class.hoje]="dia.data === d.hoje"
+        [class.escolhido]="escolhido()?.data === dia.data"
+        (click)="escolher(dia)"
+      >
+        <span class="numero">{{ numero(dia) }}</span>
+        @if (tem(dia.entradas)) {
+          <span class="entrada">+ {{ reais(dia.entradas) }}</span>
+        }
+        @if (tem(dia.saidas)) {
+          <span class="saida">− {{ reais(dia.saidas) }}</span>
+        }
+        <span class="saldo">{{ reais(dia.saldo) }}</span>
+      </button>
+    }
+  </div>
+
+  @if (escolhido(); as dia) {
+    <section class="lista">
+      <h3>{{ dataBr(dia.data) }}</h3>
+      @for (c of dia.contas; track c.id) {
+        <button type="button" class="conta" (click)="abrir(c)">
+          <span>{{ c.descricao }} · {{ c.situacao_rotulo }}</span>
+          <span [class.entrada]="c.natureza === 'receber'" [class.saida]="c.natureza === 'pagar'">{{
+            reais(c.valor)
+          }}</span>
+        </button>
+      } @empty {
+        <p class="muted">Nenhuma conta vence neste dia.</p>
+      }
+    </section>
+  }
+
+  <div class="listas">
+    <section class="lista">
+      <h3>Vencidas e não pagas ({{ d.vencidas.length }})</h3>
+      <p class="muted">Contam no saldo de hoje.</p>
+      @for (c of d.vencidas; track c.id) {
+        <button type="button" class="conta" (click)="abrir(c)">
+          <span>{{ dataBr(c.vencimento) }} · {{ c.descricao }}</span>
+          <span [class.entrada]="c.natureza === 'receber'" [class.saida]="c.natureza === 'pagar'">{{
+            reais(c.em_aberto)
+          }}</span>
+        </button>
+      } @empty {
+        <p class="muted">Nenhuma.</p>
+      }
+    </section>
+    <section class="lista">
+      <h3>Data a confirmar ({{ d.sem_data.length }})</h3>
+      <p class="muted">Não entram no saldo previsto até ter data.</p>
+      @for (c of d.sem_data; track c.id) {
+        <button type="button" class="conta" (click)="abrir(c)">
+          <span>{{ c.descricao }}</span>
+          <span [class.entrada]="c.natureza === 'receber'" [class.saida]="c.natureza === 'pagar'">{{
+            reais(c.em_aberto)
+          }}</span>
+        </button>
+      } @empty {
+        <p class="muted">Nenhuma.</p>
+      }
+    </section>
+  </div>
+}

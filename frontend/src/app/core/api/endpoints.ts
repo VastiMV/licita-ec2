@@ -104,6 +104,24 @@ export const ENDPOINTS = {
     /** Cadastro enxuto — o seletor de "com qual CNPJ eu disputo". */
     opcoes: 'empresas/opcoes/',
   },
+  /** O financeiro-base (GEN-109): contas a pagar e a receber, bancos,
+   * transferências e o calendário (`apps/financeiro`). */
+  financeiro: {
+    contasBancarias: 'financeiro/contas-bancarias/',
+    contaBancaria: (id: number) => `financeiro/contas-bancarias/${id}/`,
+    transferencias: 'financeiro/transferencias/',
+    desfazerTransferencia: (id: number) => `financeiro/transferencias/${id}/desfazer/`,
+    contas: 'financeiro/contas/',
+    conta: (id: number) => `financeiro/contas/${id}/`,
+    baixas: (id: number) => `financeiro/contas/${id}/baixas/`,
+    cancelar: (id: number) => `financeiro/contas/${id}/cancelar/`,
+    historico: (id: number) => `financeiro/contas/${id}/historico/`,
+    anexos: (id: number) => `financeiro/contas/${id}/anexos/`,
+    anexo: (id: number) => `financeiro/anexos/${id}/`,
+    anexoDownload: (id: number) => `financeiro/anexos/${id}/download/`,
+    desfazerBaixa: (id: number) => `financeiro/baixas/${id}/desfazer/`,
+    calendario: 'financeiro/calendario/',
+  },
   fornecedores: {
     lista: 'fornecedores/',
     detalhe: (id: number) => `fornecedores/${id}/`,

@@ -1,0 +1,89 @@
+<app-modal-shell [titulo]="conta()?.descricao ?? 'Conta'" largura="larga" (fechar)="fechar()">
+  @if (conta(); as c) {
+    <dl>
+      <dt>Tipo</dt>
+      <dd>{{ c.natureza === 'pagar' ? 'A pagar' : 'A receber' }}</dd>
+      <dt>Situação</dt>
+      <dd>
+        <strong>{{ c.situacao_rotulo }}</strong>
+      </dd>
+      <dt>Vencimento</dt>
+      <dd>{{ dataBr(c.vencimento) }}</dd>
+      <dt>Valor</dt>
+      <dd>{{ reais(c.valor) }}</dd>
+      <dt>Pago</dt>
+      <dd>{{ reais(c.valor_pago) }}</dd>
+      <dt>Em aberto</dt>
+      <dd>{{ reais(c.em_aberto) }}</dd>
+      @if (c.parcelas > 1) {
+        <dt>Parcela</dt>
+        <dd>{{ c.parcela }} de {{ c.parcelas }}</dd>
+      }
+      @if (c.observacao) {
+        <dt>Observação</dt>
+        <dd>{{ c.observacao }}</dd>
+      }
+      @if (c.cancelada_em) {
+        <dt>Cancelada</dt>
+        <dd>{{ c.cancelada_em | date: 'dd/MM/yyyy HH:mm' }} — {{ c.motivo_cancelamento }}</dd>
+      }
+    </dl>
+
+    <h3>Pagamentos</h3>
+    @if (c.baixas?.length) {
+      <ul>
+        @for (b of c.baixas; track b.id) {
+          <li>
+            <span [class.desfeita]="b.desfeita_em">
+              {{ dataBr(b.data) }} · {{ reais(b.valor) }} · {{ b.conta_bancaria.nome }}
+              @if (b.movimento !== b.valor) {
+                (no banco: {{ reais(b.movimento) }})
+              }
+            </span>
+            @if (b.desfeita_em) {
+              <span class="quem">Desfeito: {{ b.motivo_desfazer }}</span>
+            } @else {
+              <button type="button" class="link" (click)="desfazer(b)">Desfazer</button>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="vazio">Nenhum pagamento ainda.</p>
+    }
+
+    <h3>Comprovantes e notas</h3>
+    @if (c.anexos?.length) {
+      <ul>
+        @for (a of c.anexos; track a.id) {
+          <li>
+            <button type="button" class="link" (click)="abrirAnexo(a.id)">{{ a.nome }}</button>
+            <span class="quem">{{ a.enviado_em | date: 'dd/MM/yyyy' }}</span>
+          </li>
+        }
+      </ul>
+    }
+    <label class="campo">
+      {{ enviando() ? 'Enviando…' : 'Anexar arquivo (PDF, imagem, XML)' }}
+      <input type="file" [disabled]="enviando()" (change)="anexar($event)" />
+    </label>
+
+    <h3>Histórico</h3>
+    <ul>
+      @for (e of historico(); track e.id) {
+        <li>
+          <span>
+            <strong>{{ e.acao_rotulo }}</strong>
+            @if (e.motivo) {
+              — {{ e.motivo }}
+            }
+          </span>
+          <span class="quem">{{ e.quem }} · {{ e.quando | date: 'dd/MM/yyyy HH:mm' }}</span>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="vazio">Carregando…</p>
+  }
+  <app-button modalFooter variant="ghost" (click)="fechar()">Fechar</app-button>
+</app-modal-shell>
