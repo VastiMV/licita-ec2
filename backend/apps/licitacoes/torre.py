@@ -472,6 +472,18 @@ def _etapa_suspensa(cotacao, preco_no_compras: bool, etiquetas: list) -> str:
     return "cotacao" if cotacao or preco_no_compras else "oportunidade"
 
 
+# Do Empenho ao Recebido a etapa sai do financeiro quando a licitação tem
+# empenho lá (GEN-110, ADR-007). Sem empenho no financeiro, vale a regra
+# antiga (documentos e entregas).
+ETAPAS_DO_FINANCEIRO = {"empenho", "entrega", "liquidado", "recebido"}
+
+
+def _andamento_financeiro(salva: OportunidadeSalva, hoje: dt.date) -> dict | None:
+    from apps.financeiro.licitacao import andamento
+
+    return andamento(salva, hoje)
+
+
 def avaliar(salva: OportunidadeSalva, hoje: dt.date) -> tuple[dict | None, Saida | None]:
     """O cartão da licitação na Torre, ou para onde ela saiu (com o motivo e
     a data). É a **única** regra: as listas de Encerradas e Descartadas e os
@@ -484,6 +496,7 @@ def avaliar(salva: OportunidadeSalva, hoje: dt.date) -> tuple[dict | None, Saida
     prazo = salva.data_encerramento_proposta
     prazo_vencido = bool(prazo and prazo < hoje)
     cotacao = _cotacao_de(salva)
+    financeiro = _andamento_financeiro(salva, hoje)
 
     etiquetas: list[Etiqueta] = []
     suspensa = salva.situacao_pncp == PNCP_SUSPENSA
@@ -526,6 +539,11 @@ def avaliar(salva: OportunidadeSalva, hoje: dt.date) -> tuple[dict | None, Saida
             docs_do_item = [d for d in documentos if d.item_id in (None, item.pk)]
             entregas_do_item = [e for e in entregas if e.item_id in (None, item.pk)]
             resultado = etapa_do_item(item, docs_do_item, entregas_do_item, hoje)
+            if financeiro and resultado.etapa in ETAPAS_DO_FINANCEIRO:
+                # GEN-110 (ADR-007): de Empenho em diante quem diz é o
+                # financeiro — Recebido só com tudo pago e a ata vencida ou
+                # sem saldo.
+                resultado = EtapaDoItem(financeiro["etapa"], etiquetas=resultado.etiquetas)
             etiquetas.extend(resultado.etiquetas)
             if resultado.etapa:
                 etiquetas.extend(_avisos_do_item(item))
@@ -612,6 +630,9 @@ def avaliar(salva: OportunidadeSalva, hoje: dt.date) -> tuple[dict | None, Saida
         # quem decide descartar é ele (lixeira).
         etiquetas.append(Etiqueta("aviso", "fora dos favoritos no Compras.gov"))
 
+    if financeiro and financeiro["todos_pagos"] and financeiro["ata_aberta"]:
+        etiquetas.append(Etiqueta("info", "tudo pago; a ata ainda tem saldo"))
+
     if etapa == "aguardando_sessao":
         if participacao and participacao.sessao_abre_em:
             abre = timezone.localtime(participacao.sessao_abre_em)
@@ -656,6 +677,8 @@ def avaliar(salva: OportunidadeSalva, hoje: dt.date) -> tuple[dict | None, Saida
         "itens_com_posicao": sum(1 for c in cartoes_itens if c["sinal"]),
         "itens_proximos": sum(1 for c in cartoes_itens if c["sinal"] == "proximo"),
         "etiquetas": [{"nivel": e.nivel, "texto": e.texto} for e in _sem_repetir(etiquetas)],
+        # GEN-110: "2 de 3 entregas pagas", o que falta entregar e o saldo da ata.
+        "financeiro": financeiro,
     }
     return cartao, None
 
@@ -693,7 +716,8 @@ def ids_na_etapa(etapa: str, hoje: dt.date | None = None) -> list[int]:
     salvas = (
         OportunidadeSalva.objects.ativas()
         .select_related("cotacao", "participacao", "proposta")
-        .prefetch_related("itens_participados__propostas", "documentos_financeiros", "entregas")
+        .prefetch_related("itens_participados__propostas", "documentos_financeiros", "entregas",
+            "contas_empenho__entregas", "contas_empenho__documento")
     )
     ids = []
     for salva in salvas:
@@ -710,7 +734,8 @@ def montar_torre(hoje: dt.date | None = None) -> dict:
     salvas = (
         OportunidadeSalva.objects.ativas()
         .select_related("cotacao", "participacao", "proposta")
-        .prefetch_related("itens_participados__propostas", "documentos_financeiros", "entregas")
+        .prefetch_related("itens_participados__propostas", "documentos_financeiros", "entregas",
+            "contas_empenho__entregas", "contas_empenho__documento")
     )
 
     por_estagio: dict[str, list[dict]] = {chave: [] for chave, _, _ in ESTAGIOS}

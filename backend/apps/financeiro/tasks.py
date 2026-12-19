@@ -14,8 +14,14 @@ logger = logging.getLogger(__name__)
 @shared_task(name="financeiro.manter_repeticoes")
 def manter_repeticoes() -> int:
     """Agendada no Celery Beat todo dia às 6h (migration `0002_agenda_repeticoes`).
-    Mantém toda conta que se repete com 12 meses lançados à frente."""
+    Mantém toda conta que se repete com 12 meses lançados à frente e põe em
+    dia o financeiro das licitações (`licitacao.manter`)."""
 
     criadas = servicos.manter_repeticoes()
-    logger.info("Financeiro: %s ocorrências novas", criadas)
+    # GEN-110: empenho sem conta, documento do Portal solto e pagamento do
+    # órgão esperando a conta padrão. Mesma tarefa: um agendamento só.
+    from . import licitacao
+
+    resumo = licitacao.manter()
+    logger.info("Financeiro: %s ocorrências novas; licitações: %s", criadas, resumo)
     return criadas

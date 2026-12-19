@@ -67,6 +67,7 @@ def _conta_bancaria_json(conta: ContaBancaria) -> dict:
         "data_saldo_inicial": str(conta.data_saldo_inicial),
         "saldo_atual": str(servicos.saldo(conta)),
         "ativa": conta.ativa,
+        "recebe_dos_orgaos": conta.recebe_dos_orgaos,
         "tem_movimento": servicos.tem_movimento(conta),
     }
 
@@ -82,6 +83,7 @@ class ContaBancariaEdicao(serializers.Serializer):
     saldo_inicial = Dinheiro(required=False)
     data_saldo_inicial = serializers.DateField(required=False)
     ativa = serializers.BooleanField(required=False)
+    recebe_dos_orgaos = serializers.BooleanField(required=False)
 
 
 def _contas_bancarias(request: Request):

@@ -51,6 +51,11 @@ def sem_itens(itens: list | None) -> bool:
     return not any((i or {}).get("descricao_resumida") for i in itens or [])
 
 
+# Esfera do órgão no PNCP (`orgaoEntidade.esferaId`). O Distrito Federal
+# entra como estadual: a regra dos 10 dias úteis é da União (GEN-110).
+ESFERA_DO_PNCP = {"F": "federal", "E": "estadual", "D": "estadual", "M": "municipal"}
+
+
 def completar_pelo_pncp(salva: OportunidadeSalva, pncp: PncpClient | None = None) -> list[str]:
     """Preenche os campos vazios da salva com o PNCP e devolve os nomes dos
     campos preenchidos (vazio = nada a fazer). Erro do PNCP sobe: quem chama
@@ -79,6 +84,11 @@ def completar_pelo_pncp(salva: OportunidadeSalva, pncp: PncpClient | None = None
             limite = OportunidadeSalva._meta.get_field(campo).max_length
             setattr(salva, campo, valor[:limite] if limite else valor)
             preenchidos.append(campo)
+
+    esfera = ESFERA_DO_PNCP.get(str(detalhe.get("esfera_id") or "").upper())
+    if esfera and not salva.esfera:
+        salva.esfera = esfera
+        preenchidos.append("esfera")
 
     if salva.valor_total_estimado is None and detalhe.get("valor_total_estimado") is not None:
         salva.valor_total_estimado = Decimal(str(detalhe["valor_total_estimado"]))
@@ -139,6 +149,7 @@ NOMES = {
     "data_publicacao": "data de publicação",
     "data_encerramento_proposta": "prazo da proposta",
     "itens": "itens",
+    "esfera": "esfera do órgão",
 }
 
 
@@ -148,7 +159,7 @@ def completar_as_que_faltam(pncp: PncpClient | None = None) -> dict[str, int]:
 
     pncp = pncp or PncpClient()
     resumo = {"completadas": 0, "falhas": 0}
-    for salva in OportunidadeSalva.objects.ativas().filter(_sem_dados()):
+    for salva in OportunidadeSalva.objects.ativas().filter(_sem_dados()).distinct():
         try:
             resumo["completadas"] += int(bool(completar_pelo_pncp(salva, pncp)))
         except Exception:  # noqa: BLE001
@@ -165,4 +176,7 @@ def _sem_dados():
         | Q(itens=[])
         | Q(itens__0__descricao_resumida=None)  # só o item vazio (15/11/2026)
         | Q(data_encerramento_proposta__isnull=True)
+        # Com empenho e sem esfera: a previsão de recebimento precisa dela
+        # (GEN-110). Só essas, para não consultar o PNCP por todas as salvas.
+        | Q(esfera="", documentos_financeiros__tipo="empenho")
     )

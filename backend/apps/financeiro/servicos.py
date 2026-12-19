@@ -119,6 +119,9 @@ def editar_conta_bancaria(conta: ContaBancaria, usuario, **campos) -> ContaBanca
         if mudou:
             raise ErroFinanceiro("Conta bancária com movimento não muda o saldo inicial.")
     with transaction.atomic():
+        if campos.get("recebe_dos_orgaos"):
+            # Uma conta só recebe dos órgãos (GEN-110): marcar esta desmarca a outra.
+            ContaBancaria.objects.do_tenant(conta.tenant).exclude(pk=conta.pk).update(recebe_dos_orgaos=False)
         for campo, valor in campos.items():
             setattr(conta, campo, valor)
         conta.save()
@@ -527,9 +530,16 @@ def calendario(tenant, ano: int, mes: int, referencia: dt.date | None = None) ->
         "hoje": str(referencia),
         "saldo_atual": str(saldo_hoje),
         "dias": dias,
-        "sem_data": [_resumo(c, referencia) for c, _ in abertas if c.vencimento is None],
+        "sem_data": [_resumo(c, referencia) for c, _ in abertas if c.vencimento is None]
+        + _a_entregar(tenant),
         "vencidas": [_resumo(c, referencia) for c, _ in abertas if c.vencimento and c.vencimento < referencia],
     }
+
+
+def _a_entregar(tenant) -> list[dict]:
+    from .licitacao import a_entregar_sem_data
+
+    return a_entregar_sem_data(tenant)
 
 
 def _dias_entre(inicio: dt.date, fim: dt.date):

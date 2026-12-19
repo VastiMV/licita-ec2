@@ -566,6 +566,16 @@ class DocumentoFinanceiroView(APIView):
                 {"detail": f"Só lançamento manual pode ser apagado (este veio de: {documento.get_fonte_display()})."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        conta = getattr(documento, "conta_financeira", None)
+        if conta is not None:
+            # GEN-110: o empenho virou conta a receber. Com entrega lançada
+            # não sai (nada se apaga no financeiro); sem entrega, sai junto.
+            if conta.entregas.exists():
+                return Response(
+                    {"detail": "Este empenho tem entregas no financeiro e não pode ser apagado."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            conta.delete()
         documento.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
