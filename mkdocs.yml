@@ -86,6 +86,8 @@ nav:
       - "Segurança: plano": specs/financeiro-seguranca/plan.md
       - "Segurança: tarefas": specs/financeiro-seguranca/tasks.md
       - "Gestão: spec": specs/financeiro-gestao/spec.md
+      - "Gestão: plano": specs/financeiro-gestao/plan.md
+      - "Gestão: tarefas": specs/financeiro-gestao/tasks.md
   - Tarefas:
       - Índice: Tarefas/README.md
       - Próximo build: Tarefas/proximo-build.md
