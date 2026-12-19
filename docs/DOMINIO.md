@@ -461,6 +461,54 @@ tela é o lugar de tudo o que sobe na plataforma: a proposta comercial em
 Word (a partir do modelo do cliente), os documentos de habilitação da
 empresa e os arquivos da licitação.
 
+### Financeiro — base (`apps/financeiro`, GEN-109)
+
+Implementado em 19/12/2026, a partir de
+[`specs/financeiro-base`](specs/financeiro-base/spec.md). É o "livro-caixa"
+padrão: contas a pagar e a receber, contas bancárias e o calendário. As
+partes de licitação (empenho, nota, Portal), de segurança (boleto) e de
+relatórios vêm nas specs 2 a 5.
+
+| Entidade | O que é |
+|---|---|
+| `ContaBancaria` | onde o dinheiro está (banco ou caixa): nome, saldo inicial e a data desse saldo, ativa |
+| `Transferencia` | dinheiro de uma conta bancária para outra; não é entrada nem saída |
+| `Conta` | uma conta a pagar ou a receber: descrição, valor, vencimento (vazio = "data a confirmar"), observação; parcelas e série ficam ligadas a ela |
+| `Baixa` | um pagamento (ou recebimento): conta bancária, data, valor que abate, juros, multa e desconto |
+| `RegraRepeticao` | a série de uma conta que se repete: semanal, mensal ou anual; até uma data, N vezes ou sem fim |
+| `AnexoConta` | comprovante, nota ou boleto guardado na conta (mesmo armazenamento dos outros arquivos) |
+| `Evento` | o histórico: quem fez o quê, quando e por quê, em cada conta, conta bancária e transferência |
+
+**Regras.**
+
+1. **Saldo é calculado, nunca digitado:** saldo inicial + recebimentos −
+   pagamentos ± transferências. Pagamento, transferência ou conta desfeitos
+   ou cancelados não contam. No banco entra o **movimento**: valor + juros +
+   multa − desconto.
+2. **Situação é calculada**, nesta ordem: cancelada > paga > paga em parte >
+   vencida > em aberto. Vencida = vencimento antes de hoje e nada pago.
+3. **Pagamento parcial** é permitido. Pagar mais do que está em aberto é
+   recusado. Sem conta bancária, é recusado.
+4. **Nada se apaga.** Cancelar e desfazer pagamento pedem **motivo** e ficam
+   no histórico com quem e quando. Conta com pagamento não é cancelada (desfaça
+   o pagamento antes). Conta paga ou cancelada não é editada.
+5. **Conta bancária com movimento** é desativada, não apagada; o saldo
+   inicial dela não muda mais.
+6. **Parcelas:** uma por mês a partir do vencimento; o centavo que sobra vai
+   na última. Dia 31 vira o último dia do mês curto.
+7. **Repetição** funciona como evento de calendário (ADR-008). Ficam sempre
+   12 meses lançados à frente (tarefa diária `financeiro.manter_repeticoes`).
+   Editar uma ocorrência pergunta: **só esta**, **esta e as próximas** ou
+   **todas as não pagas**. As pagas nunca mudam. Mudar a data de várias
+   desloca todas pelo mesmo número de dias.
+8. **Calendário:** por dia, entradas, saídas e saldo. Dia que já passou
+   mostra o que aconteceu (pagamentos daquele dia) e o saldo real. De hoje em
+   diante, o previsto: o que está em aberto, com as vencidas somadas em hoje.
+   Dia com saldo negativo fica vermelho. "Data a confirmar" fica numa lista à
+   parte e não entra no saldo previsto.
+9. **Qualquer usuário logado usa** o financeiro (não há perfis — decisão registrada no
+   [PRD do financeiro](specs/financeiro/prd.md)).
+
 ## Regras de negócio confirmadas contra as APIs reais
 
 Custou várias sessões para validar — tratar como restrição de design, não
@@ -817,3 +865,4 @@ acima parecer estranha, a razão costuma estar aqui.
 | 18/11/2026 | **Empenho liga mesmo com zeros diferentes no processo** (GEN-97, PMDF 56/2026): `00054-00061297/2026-38` (PNCP) = `054-00061297/2026-38` (Portal), pedaço a pedaço sem zeros à esquerda. **Aviso no sino e no Telegram** para empenho, liquidação e pagamento novos: ligado e "sem licitação". Campo **órgão pagador** no documento (PMDF/PCDF/CBMDF: pago pelo FCDF, que está no Portal da Transparência) |
 | 19/11/2026 | **Telegram volta a receber os avisos automáticos** (GEN-103): o worker não enxergava a tarefa `notificacoes.enviar_telegram` (estava fora de `tasks.py`) e jogava fora todo aviso desde 10/11. O botão "Testar Telegram" funcionava porque não passa pelo worker. Decisão da dona (19/11/2026): **sem filtro** por enquanto, todo aviso novo vai para o Telegram; o filtro fica para o cartão do sino |
 | 19/11/2026 | **Sino em duas partes e chamar a atenção** (GEN-104): "Precisa de você" (pregoeiro, convocação, desconto, recurso, compra suspensa/revogada/anulada, Sentinela parada) em cima e no número vermelho; o resto em "Para saber", recolhido. Só "Precisa de você" vai para o Telegram, faz o sino tremer, o título da aba piscar e vira balão do Windows (Sentinela 0.2.9). Resultado: um aviso por compra e por dia; resultado antigo na 1ª leitura não avisa; compra "xeretar" que virou dele para de ler os outros itens; fora dos favoritos uma vez por compra. **Por quê:** 7 resultados da Dispensa 12/2026 esconderam as mensagens do pregoeiro (18/11/2026). Decisões da dona, 19/11/2026 |
+| 19/12/2026 | **Financeiro — base** (GEN-109, spec 1 do [PRD do financeiro](specs/financeiro/prd.md)): contas a pagar e a receber, contas bancárias, transferências, parcelas, repetição como evento de calendário e o calendário com saldo previsto. Nada se apaga: cancelar e desfazer pagamento pedem motivo. Regras na seção "Financeiro — base" acima |
