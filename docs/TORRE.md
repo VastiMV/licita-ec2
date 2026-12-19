@@ -115,6 +115,25 @@ cartão: "2 itens perdendo (podem ser chamados)"). Ele **não** é perdido: o
 Documentos financeiros e entregas **sem item** valem para a compra inteira
 (um contrato que cobre todos os itens ganhos).
 
+### Receber pelo financeiro (19/12/2026, GEN-110)
+
+Quando a licitação tem **empenho com valor no financeiro**, as etapas de
+Empenho a Recebido saem de lá (`apps/financeiro/licitacao.andamento`), não
+das regras 2 a 5 acima:
+
+| Etapa | Quando |
+|---|---|
+| Empenho | nenhuma entrega ainda |
+| Entrega | há entrega e falta pagamento de alguma |
+| Liquidado | todas as entregas pagas, mas falta entregar saldo de empenho, ou a ata ainda vale e tem saldo |
+| Recebido | todos os empenhos entregues e pagos **e** a ata vencida ou sem saldo (ou sem ata) |
+
+**Por quê:** em registro de preços o órgão empenha em partes. Um pagamento
+só não quer dizer que a licitação acabou. O cartão mostra "X de Y entregas
+pagas · saldo da ata R$ …" e, com tudo pago e ata aberta, a etiqueta
+"tudo pago; a ata ainda tem saldo". Saldo da ata = valor das atas − soma dos
+empenhos. Sem empenho com valor, vale a regra antiga.
+
 Se **todos** os itens da empresa se perderam, a licitação sai para
 **Encerradas** (motivo "Perdida").
 
@@ -376,8 +395,9 @@ Frontend em `frontend/src/app/pages/torre/`.
 - **Clique no cartão** (`torre-acoes.service.ts`): em Preparar abre o modal
   da oportunidade ou o Cotador; nos outros estágios (Disputar, Contratar,
   Receber) abre o modal **Processo** do Licita (onde está, onde parou, linha
-  do tempo). Lá dentro: "Ver cotação" (abre o Cotador) e o link do
-  Compras.gov, que abre pela Sentinela numa cópia da aba já logada.
+  do tempo). Lá dentro: "Ver cotação" (abre o Cotador), **"Financeiro"**
+  (em Contratar e Receber; abre `/financeiro/licitacoes/<id>`, GEN-110) e o
+  link do Compras.gov, que abre pela Sentinela numa cópia da aba já logada.
   **Por quê (11/11/2026, GEN-53/64):** o cartão abria o Compras.gov direto;
   sem a aba logada a página era inválida. Por isso `GET torre/` agora manda
   `salva` (o registro inteiro) e `valor_cotado` em **todos** os cartões, não
