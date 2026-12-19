@@ -9,6 +9,7 @@ import { ModalShellComponent } from '../../../shared/overlay/modal-shell/modal-s
 import { ButtonComponent } from '../../../shared/ui/button/button.component';
 import { DatePickerComponent } from '../../../shared/ui/date-picker/date-picker.component';
 import { InputNumberComponent } from '../../../shared/ui/input-number/input-number.component';
+import { CheckboxComponent } from '../../../shared/ui/checkbox/checkbox.component';
 import { InputTextComponent } from '../../../shared/ui/input-text/input-text.component';
 import { mensagemDeErro } from '../modais/conta-modal.component';
 
@@ -23,6 +24,7 @@ import { mensagemDeErro } from '../modais/conta-modal.component';
     InputTextComponent,
     InputNumberComponent,
     DatePickerComponent,
+    CheckboxComponent,
   ],
   template: `
     <app-modal-shell
@@ -44,6 +46,11 @@ import { mensagemDeErro } from '../modais/conta-modal.component';
         } @else {
           <p class="ajuda">Use o saldo do extrato no dia em que começar a usar o financeiro.</p>
         }
+        <app-checkbox label="Recebe os pagamentos dos órgãos" formControlName="recebe_dos_orgaos" />
+        <p class="ajuda">
+          O pagamento que chega do Portal da Transparência baixa sozinho nesta conta. Só uma conta
+          pode ter esta marca.
+        </p>
         @if (erro(); as m) {
           <p class="erro">{{ m }}</p>
         }
@@ -73,6 +80,7 @@ export class BancoModalComponent {
       { value: this.banco?.data_saldo_inicial ?? '', disabled: !!this.banco?.tem_movimento },
       Validators.required,
     ],
+    recebe_dos_orgaos: [this.banco?.recebe_dos_orgaos ?? false],
   });
 
   protected salvar(): void {
@@ -86,12 +94,15 @@ export class BancoModalComponent {
       nome: v.nome,
       saldo_inicial: paraApi(v.saldo_inicial),
       data_saldo_inicial: v.data_saldo_inicial,
+      recebe_dos_orgaos: v.recebe_dos_orgaos,
     };
     this.salvando.set(true);
     const pedido: Observable<unknown> = this.banco
       ? this.service.editarContaBancaria(
           this.banco.id,
-          this.banco.tem_movimento ? { nome: v.nome } : dados,
+          this.banco.tem_movimento
+            ? { nome: v.nome, recebe_dos_orgaos: v.recebe_dos_orgaos }
+            : dados,
         )
       : this.service.criarContaBancaria(dados);
     pedido.subscribe({

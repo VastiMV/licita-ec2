@@ -12,6 +12,7 @@ from decimal import Decimal as D
 from unittest import mock
 
 from django.test import TestCase
+from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
 from apps.empresas.models import Empresa
@@ -329,3 +330,62 @@ class CalendarioTests(LicitacaoBase):
         cal = s.calendario(self.tenant, 2026, 3, HOJE)
         a_entregar = [c for c in cal["sem_data"] if c["situacao"] == "a_entregar"]
         self.assertEqual([c["valor"] for c in a_entregar], ["6000.00"])
+
+
+class ApiTests(LicitacaoBase, APITestCase):
+    URL = "/api/financeiro/"
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.user)
+
+    def test_banco_criado_ja_marcado_desmarca_o_outro(self):
+        def criar(nome, marca):
+            r = self.client.post(self.URL + "contas-bancarias/", {
+                "nome": nome, "data_saldo_inicial": "2026-01-01", "recebe_dos_orgaos": marca}, format="json")
+            self.assertEqual(r.status_code, 201, r.data)
+            return r.data
+        a = criar("Banco A", True)
+        b = criar("Banco B", True)
+        self.assertTrue(b["recebe_dos_orgaos"])
+        self.assertFalse(self.client.get(f"{self.URL}contas-bancarias/{a['id']}/").data["recebe_dos_orgaos"])
+
+    def test_fluxo_pela_api(self):
+        base = f"{self.URL}licitacoes/{self.salva.pk}/"
+        r = self.client.patch(base, {"prazo_pagamento_dias": 15, "esfera": "estadual"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        empenho = r.data["empenhos"][0]
+        self.assertEqual(empenho["a_entregar"], "10000.00")
+
+        r = self.client.post(f"{self.URL}empenhos/{empenho['id']}/entregas/", {"caminho": "triangulacao"},
+                             format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        entrega = r.data["id"]
+        self.assertEqual(len(r.data["notas_faltando"]), 4)
+
+        r = self.client.post(f"{self.URL}empenhos/{empenho['id']}/notas/", {
+            "tipo": "venda", "entrega": entrega, "numero": "77", "emitente_cnpj": "11.222.333/0001-81",
+            "valor": "2500.00", "emissao": "2026-03-02"}, format="multipart")
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data["conta_receber"]["valor"], "2500.00")
+
+        r = self.client.post(f"{self.URL}entregas/{entrega}/entregue/", {"entregue_em": "2026-03-02"},
+                             format="json")
+        self.assertEqual(str(r.data["previsao"]), "2026-03-17")  # estadual: só os 15 dias
+
+        r = self.client.put(f"{self.URL}entregas/{entrega}/previsao/", {"previsao": "2026-04-01",
+                            "motivo": "o órgão avisou"}, format="json")
+        self.assertEqual((str(r.data["previsao"]), r.data["previsao_origem"]), ("2026-04-01", "manual"))
+
+        r = self.client.get(base)
+        self.assertEqual(r.data["empenhos"][0]["a_entregar"], "7500.00")
+        self.assertEqual(r.data["andamento"]["etapa"], "entrega")
+
+    def test_nota_repetida_volta_400_com_mensagem(self):
+        url = f"{self.URL}empenhos/{self.conta.pk}/notas/"
+        dados = {"tipo": "fornecedor", "numero": "5", "emitente_cnpj": FORNECEDOR, "valor": "10.00",
+                 "emissao": "2026-03-02"}
+        self.assertEqual(self.client.post(url, dados, format="multipart").status_code, 201)
+        r = self.client.post(url, dados, format="multipart")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("detail", r.data)

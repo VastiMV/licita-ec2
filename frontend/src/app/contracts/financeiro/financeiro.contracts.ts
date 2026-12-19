@@ -21,12 +21,15 @@ export interface ContaBancaria {
   readonly saldo_atual: string;
   readonly ativa: boolean;
   readonly tem_movimento: boolean;
+  /** O pagamento dos órgãos (Portal) baixa nesta conta (GEN-110). Só uma. */
+  readonly recebe_dos_orgaos: boolean;
 }
 
 export interface ContaBancariaRequest {
   readonly nome: string;
   readonly saldo_inicial: string;
   readonly data_saldo_inicial: string;
+  readonly recebe_dos_orgaos?: boolean;
 }
 
 export interface Transferencia {
@@ -140,14 +143,18 @@ export interface ContasParams {
 }
 
 export interface ContaResumo {
-  readonly id: number;
+  /** Nulo na linha "A entregar" (saldo do empenho, ainda não é conta). */
+  readonly id: number | null;
   readonly descricao: string;
   readonly natureza: Natureza;
   readonly valor: string;
   readonly em_aberto: string;
   readonly vencimento: string | null;
-  readonly situacao: Situacao;
+  readonly situacao: Situacao | 'a_entregar';
   readonly situacao_rotulo: string;
+  /** Só na linha "A entregar": o empenho e a licitação. */
+  readonly empenho?: number;
+  readonly oportunidade?: number;
 }
 
 export interface DiaCalendario {

@@ -46,6 +46,8 @@ export interface EncerradaResponse extends OportunidadeSalvaResponse {
 export type ProcessoCabecalho = OportunidadeSalvaResponse & {
   readonly cotacao_id: number | null;
   readonly valor_cotado: number | null;
+  /** Mostra o botão "Financeiro" (Torre, de Contratar em diante — GEN-110). */
+  readonly com_financeiro?: boolean;
 };
 
 export interface EncerradasPagina {

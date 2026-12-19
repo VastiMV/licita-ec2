@@ -368,6 +368,12 @@
         Reabrir processo <span class="em-breve">em breve</span>
       </button>
     }
+    @if (cab.com_financeiro) {
+      <button type="button" class="botao" (click)="verFinanceiro()">
+        <ng-container *ngTemplateOutlet="icone; context: { $implicit: 'doc' }" />
+        Financeiro
+      </button>
+    }
     @if (temCotacao()) {
       <button type="button" class="botao" [disabled]="exportando()" (click)="exportar()">
         <ng-container *ngTemplateOutlet="icone; context: { $implicit: 'baixar' }" />

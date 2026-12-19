@@ -34,6 +34,9 @@
     @if (perdendo(); as texto) {
       <span class="perdendo">{{ texto }}</span>
     }
+    @if (financeiro(); as texto) {
+      <span class="linha financeiro">{{ texto }}</span>
+    }
 
     @if (trilha().length > 1) {
       <span class="trilha" aria-label="Próximas etapas">

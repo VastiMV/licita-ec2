@@ -205,3 +205,13 @@ export function prazoDoCartao(
   const ddmm = `${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}`;
   return { texto: `Proposta até ${ddmm}`, urgente: dias <= 3 };
 }
+
+/** "1 de 2 entregas pagas · saldo da ata R$ 5.000,00" — do Empenho em
+ * diante, quando o financeiro tem o empenho (GEN-110). */
+export function financeiroDoCartao(cartao: CartaoTorre): string {
+  const f = cartao.financeiro;
+  if (!f) return '';
+  const partes = [`${f.entregas_pagas} de ${f.entregas} entregas pagas`];
+  if (f.saldo_ata !== null) partes.push(`saldo da ata ${formatarMoeda(Number(f.saldo_ata))}`);
+  return partes.join(' · ');
+}

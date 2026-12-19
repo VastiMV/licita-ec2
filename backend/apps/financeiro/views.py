@@ -76,6 +76,7 @@ class ContaBancariaEntrada(serializers.Serializer):
     nome = serializers.CharField(max_length=120)
     saldo_inicial = Dinheiro(default=ZERO)
     data_saldo_inicial = serializers.DateField()
+    recebe_dos_orgaos = serializers.BooleanField(default=False)
 
 
 class ContaBancariaEdicao(serializers.Serializer):
@@ -99,7 +100,10 @@ class ContasBancariasView(APIView):
 
     def post(self, request: Request) -> Response:
         dados = _dados(ContaBancariaEntrada, request)
+        recebe = dados.pop("recebe_dos_orgaos")
         conta = servicos.criar_conta_bancaria(tenant_atual(request), request.user, **dados)
+        if recebe:  # GEN-110: desmarca as outras contas
+            conta = servicos.editar_conta_bancaria(conta, request.user, recebe_dos_orgaos=True)
         return Response(_conta_bancaria_json(conta), status=201)
 
 

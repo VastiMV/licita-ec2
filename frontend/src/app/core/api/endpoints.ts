@@ -121,6 +121,15 @@ export const ENDPOINTS = {
     anexoDownload: (id: number) => `financeiro/anexos/${id}/download/`,
     desfazerBaixa: (id: number) => `financeiro/baixas/${id}/desfazer/`,
     calendario: 'financeiro/calendario/',
+    // O financeiro da licitação (GEN-110).
+    licitacao: (id: number) => `financeiro/licitacoes/${id}/`,
+    entregas: (empenho: number) => `financeiro/empenhos/${empenho}/entregas/`,
+    notas: (empenho: number) => `financeiro/empenhos/${empenho}/notas/`,
+    entregue: (id: number) => `financeiro/entregas/${id}/entregue/`,
+    previsao: (id: number) => `financeiro/entregas/${id}/previsao/`,
+    confirmarBanco: (id: number) => `financeiro/entregas/${id}/confirmar-banco/`,
+    aLigar: 'financeiro/a-ligar/',
+    ligar: (documento: number) => `financeiro/a-ligar/${documento}/`,
   },
   fornecedores: {
     lista: 'fornecedores/',

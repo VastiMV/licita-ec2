@@ -1,5 +1,7 @@
+import { formatarMoeda } from '../oportunidades/edital-card/edital-card.utils';
 import { COTADA, FARROUPILHA, PMDF } from './torre.testing';
 import {
+  financeiroDoCartao,
   ganhandoDoCartao,
   localDoCartao,
   moeda,
@@ -95,5 +97,25 @@ describe('torre.utils', () => {
 
     expect(perdendoDoCartao(cartao)).toBe('🟠 1 próximo a ser chamado · 👎 1 perdendo');
     expect(perdendoDoCartao(FARROUPILHA)).toBeNull();
+  });
+
+  it('do Empenho em diante: entregas pagas e saldo da ata (GEN-110)', () => {
+    expect(financeiroDoCartao(FARROUPILHA)).toBe('');
+    const andamento = {
+      etapa: 'entrega' as const,
+      empenhos: 1,
+      entregas: 2,
+      entregas_pagas: 1,
+      a_entregar: '0.00',
+      saldo_ata: '5000.00',
+      ata_aberta: true,
+      todos_pagos: false,
+    };
+    expect(financeiroDoCartao({ ...FARROUPILHA, financeiro: andamento })).toBe(
+      `1 de 2 entregas pagas · saldo da ata ${formatarMoeda(5000)}`,
+    );
+    expect(
+      financeiroDoCartao({ ...FARROUPILHA, financeiro: { ...andamento, saldo_ata: null } }),
+    ).toBe('1 de 2 entregas pagas');
   });
 });
