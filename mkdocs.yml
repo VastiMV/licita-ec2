@@ -82,6 +82,9 @@ nav:
       - "Licitação: spec": specs/financeiro-licitacao/spec.md
       - "Licitação: plano": specs/financeiro-licitacao/plan.md
       - "Licitação: tarefas": specs/financeiro-licitacao/tasks.md
+      - "Segurança: spec": specs/financeiro-seguranca/spec.md
+      - "Segurança: plano": specs/financeiro-seguranca/plan.md
+      - "Segurança: tarefas": specs/financeiro-seguranca/tasks.md
   - Tarefas:
       - Índice: Tarefas/README.md
       - Próximo build: Tarefas/proximo-build.md
