@@ -353,8 +353,9 @@ contradizerem:
 O que o **Cotador** grava. Porta para o app a planilha "Lucro Sobre Custo"
 que a equipe usava no Excel: quanto pagar ao fornecedor, quais percentuais
 incidem, por quanto disputar e até onde dá pra baixar num pregão.
-Implementado em `apps/licitacoes/models.py` (fórmulas em
-`apps/licitacoes/cotacao.py`).
+Implementado em `apps/cotador/models.py` (fórmulas em
+`apps/cotador/formulas.py`). *Corrigido em 19/12/2026 (GEN-112): o texto
+citava `apps/licitacoes/cotacao.py`, que não existe.*
 
 Três decisões moldam o model:
 
@@ -396,7 +397,7 @@ Regras da conta (as mesmas da planilha de origem):
 - **Tributo somando 100% ou mais da venda devolve zero**, não infinito — é o
   `IFERROR` da planilha; propagar infinito envenenaria todos os totais.
 - A conta existe **duas vezes**, no frontend (`cotador.model.ts`, que
-  recalcula a cada tecla) e no backend (`cotacao.py`, que grava). As duas
+  recalcula a cada tecla) e no backend (`formulas.py`, que grava). As duas
   são ancoradas no mesmo exemplo documentado na planilha (R$100 + 8% + 10% +
   35% = R$158,89, lucro líquido R$35), então divergência entre elas quebra
   um teste dos dois lados.
@@ -467,8 +468,9 @@ Implementado em 19/12/2026, a partir de
 [`specs/financeiro-base`](specs/financeiro-base/spec.md). É o "livro-caixa"
 padrão: contas a pagar e a receber, contas bancárias e o calendário. As
 partes de licitação (empenho, nota, Portal) estão na seção seguinte
-(GEN-110); segurança e avisos, logo depois (GEN-111); relatórios vêm nas
-specs 4 e 5.
+(GEN-110); segurança e avisos, logo depois (GEN-111); categorias, centros
+de custo, fornecedor e lucro em "Financeiro — gestão" (GEN-112); relatórios
+vêm na spec 5.
 
 | Entidade | O que é |
 |---|---|
@@ -641,6 +643,68 @@ o que vence, atrasa ou descasa.
   conta sem vencimento.
 - Ainda não foi testado com um boleto real (o ADR-004 pede): os testes usam
   boletos montados com o cálculo da Febraban.
+
+### Financeiro — gestão (`apps/financeiro`, GEN-112)
+
+Implementado em 19/12/2026, a partir de
+[`specs/financeiro-gestao`](specs/financeiro-gestao/spec.md). Diz **o que**
+é cada conta (categoria), **de quem** é (centro de custo), quanto falta
+pagar a cada fornecedor e quanto cada licitação deu de lucro.
+
+| Entidade | O que é |
+|---|---|
+| `Categoria` | o plano de contas: grupo (sem `grupo`) ou categoria dentro de um grupo; tipo (receita, custo, despesa); ativa; `papel` marca as usadas pelo sistema (venda, produto, frete, garantia, outros custos, outras receitas, outras despesas) |
+| `CentroCusto` | de quem é a conta: uma licitação (`oportunidade`, criado sozinho) ou o "Geral" (um por empresa); ativo |
+| `Conta.categoria`, `Conta.centro_custo` | obrigatórios. A série que se repete guarda os dois e passa adiante |
+| `Baixa.valor_retido` | quanto o órgão pagou a menos que a nota. Não abate a conta |
+
+**Regras.**
+
+1. **Toda conta tem categoria.** Sem categoria, a conta é recusada.
+   Categoria tem de ser de um grupo (não o grupo em si); receita só em conta
+   a receber; categoria desativada não entra em conta nova.
+2. **Lista inicial.** Cada empresa começa com 3 grupos (Receitas, Custos da
+   venda, Despesas) e 13 categorias. Tudo pode ser renomeado, criado e
+   movido de grupo (do mesmo tipo).
+3. **Centro de custo da licitação.** Nasce junto com a conta do empenho.
+   Toda conta que vem da licitação (venda, nota do fornecedor, frete) já vem
+   com ele. Sem licitação, a conta vai para o "Geral" ou outro que a pessoa
+   escolher.
+4. **Apagar com contas não apaga direto.** A tela oferece "mover as contas e
+   apagar" ou "desativar". Mover grava no histórico de cada conta. Sem
+   contas, apaga direto. O mesmo vale para centros; o "Geral" e o de uma
+   licitação não são apagados.
+5. **Valor retido fica em aberto.** Quando o órgão paga menos que a nota, a
+   diferença continua a receber até alguém dar baixa ou cancelar. O sino
+   avisa "Retenção indevida" (só sino, não vai ao Telegram). Vale para
+   baixa manual e para o pagamento lido do Portal. *Decisão da operação,
+   19/12/2026.*
+6. **Fornecedor.** No cadastro do fornecedor: total em aberto por
+   vencimento (vencido, até 7 dias, até 30, depois, sem data) e o histórico
+   de compras (notas) e pagamentos por licitação.
+7. **Lucro previsto × real**, por licitação, em venda, produto, frete,
+   outros custos, tributos e lucro.
+   - Previsto: a cotação do Cotador (`apps/cotador/formulas.py`).
+   - Real: venda = o que o órgão pagou; custos = contas do centro de custo
+     da licitação (pago + em aberto), separadas pela categoria.
+   - Com conta em aberto no centro, o real aparece **parcial**.
+8. **Tributos item a item.** Ao marcar a entrega, a pessoa diz a quantidade
+   de cada item do Cotador. O tributo real usa o % de cada item entregue.
+   Entregas antigas, sem itens, usam o % médio da cotação. *Decisão da
+   operação, 19/12/2026.*
+
+**Escolhas técnicas (a confirmar com a operação).**
+
+- Categorias com papel (venda, produto, frete…) e o "Geral" só podem ser
+  renomeados: o sistema depende delas.
+- Na migração, contas antigas de nota viram produto ou frete, as de venda
+  viram venda; o resto fica em outras despesas ou outras receitas.
+- Conta já paga pode mudar de categoria e de centro (só isso).
+- Custo real = valor pago (com juros e multa) + valor em aberto. Venda real
+  = recebido.
+- O retido do pagamento do Portal é preenchido sozinho (nota − pago).
+- Faixas de vencimento do fornecedor: 7 e 30 dias.
+- Plano de contas com um nível só (grupo → categoria).
 
 ## Regras de negócio confirmadas contra as APIs reais
 
@@ -1001,3 +1065,4 @@ acima parecer estranha, a razão costuma estar aqui.
 | 19/12/2026 | **Financeiro — base** (GEN-109, spec 1 do [PRD do financeiro](specs/financeiro/prd.md)): contas a pagar e a receber, contas bancárias, transferências, parcelas, repetição como evento de calendário e o calendário com saldo previsto. Nada se apaga: cancelar e desfazer pagamento pedem motivo. Regras na seção "Financeiro — base" acima |
 | 19/12/2026 | **Financeiro — licitação** (GEN-110, spec 2): empenho vira conta a receber; entrega com nota de venda vira parcela; notas do fornecedor e CT-e viram contas a pagar; previsão federal com 10 dias úteis + prazo do edital; pagamento do Portal baixa na conta "recebe dos órgãos" (sem ela, "falta confirmar o banco"); saldo a entregar em "Data a confirmar". **Por quê:** a operação respondeu "A" às duas perguntas da spec (banco padrão; saldo fora do previsto). Regras na seção "Financeiro — licitação" acima |
 | 19/12/2026 | **Financeiro — segurança e avisos** (GEN-111, spec 3): boleto e PIX só pagam depois de conferir o favorecido (nome e CNPJ que o banco mostrou) com o cadastro do fornecedor; favorecido diferente bloqueia; valor, vencimento ou banco diferentes pedem motivo; avisos de vencimento, atraso, descasamento e troca de dados bancários, com processo diário às 7h50. **Por quê:** a operação escolheu (1) o campo "Fornecedor" na conta a pagar, obrigatório para pagar por boleto ou PIX, e (2) conferir boleto **e** PIX; transferência, dinheiro e débito pagam como antes. Regras na seção "Financeiro — segurança e avisos" acima |
+| 19/12/2026 | **Financeiro — gestão** (GEN-112, spec 4): categoria obrigatória em toda conta (plano de contas configurável), centro de custo por licitação ou "Geral", valor retido, financeiro do fornecedor e lucro previsto × real por licitação. **Por quê:** a operação escolheu (1) que o valor retido pelo órgão **fica em aberto** até alguém dar baixa ou cancelar, com aviso de retenção indevida no sino, e (2) **tributos pela quantidade de cada item** entregue; entregas antigas usam o % médio da cotação. Regras na seção "Financeiro — gestão" acima |
