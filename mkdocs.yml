@@ -89,6 +89,8 @@ nav:
       - "Gestão: plano": specs/financeiro-gestao/plan.md
       - "Gestão: tarefas": specs/financeiro-gestao/tasks.md
       - "Relatórios: spec": specs/financeiro-relatorios/spec.md
+      - "Relatórios: plano": specs/financeiro-relatorios/plan.md
+      - "Relatórios: tarefas": specs/financeiro-relatorios/tasks.md
   - Tarefas:
       - Índice: Tarefas/README.md
       - Próximo build: Tarefas/proximo-build.md
