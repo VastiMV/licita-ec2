@@ -64,6 +64,33 @@ nav:
   - Status oficiais × Licita: STATUS_OFICIAIS.md
   - Referência (listas de códigos): referencia/README.md
   - Arquitetura: ARQUITETURA.md
+  - Financeiro:
+      - PRD: specs/financeiro/prd.md
+      - Decisões (ADRs): specs/financeiro/adr/README.md
+      - ADR-001: specs/financeiro/adr/adr-001-modulo-financeiro.md
+      - ADR-002: specs/financeiro/adr/adr-002-conta-a-receber-por-empenho.md
+      - ADR-003: specs/financeiro/adr/adr-003-entrada-de-notas-fiscais.md
+      - ADR-004: specs/financeiro/adr/adr-004-leitura-do-boleto.md
+      - ADR-005: specs/financeiro/adr/adr-005-dias-uteis-e-feriados.md
+      - ADR-006: specs/financeiro/adr/adr-006-conciliacao-ofx.md
+      - ADR-007: specs/financeiro/adr/adr-007-torre-le-o-financeiro.md
+      - ADR-008: specs/financeiro/adr/adr-008-contas-que-se-repetem.md
+      - ADR-009: specs/financeiro/adr/adr-009-api-do-banco.md
+      - "Base: spec": specs/financeiro-base/spec.md
+      - "Base: plano": specs/financeiro-base/plan.md
+      - "Base: tarefas": specs/financeiro-base/tasks.md
+      - "Licitação: spec": specs/financeiro-licitacao/spec.md
+      - "Licitação: plano": specs/financeiro-licitacao/plan.md
+      - "Licitação: tarefas": specs/financeiro-licitacao/tasks.md
+      - "Segurança: spec": specs/financeiro-seguranca/spec.md
+      - "Segurança: plano": specs/financeiro-seguranca/plan.md
+      - "Segurança: tarefas": specs/financeiro-seguranca/tasks.md
+      - "Gestão: spec": specs/financeiro-gestao/spec.md
+      - "Gestão: plano": specs/financeiro-gestao/plan.md
+      - "Gestão: tarefas": specs/financeiro-gestao/tasks.md
+      - "Relatórios: spec": specs/financeiro-relatorios/spec.md
+      - "Relatórios: plano": specs/financeiro-relatorios/plan.md
+      - "Relatórios: tarefas": specs/financeiro-relatorios/tasks.md
   - Tarefas:
       - Índice: Tarefas/README.md
       - Próximo build: Tarefas/proximo-build.md
