@@ -1,0 +1,199 @@
+<div class="pagina-topo">
+  <div>
+    <a routerLink="/torre" class="voltar">← Torre</a>
+    <h1>Financeiro{{ dados() ? ' · ' + dados()!.compra : '' }}</h1>
+    @if (dados(); as d) {
+      <p class="muted">{{ d.orgao_nome }}{{ d.uf ? ' · ' + d.uf : '' }}</p>
+    }
+  </div>
+</div>
+
+@if (erro()) {
+  <p class="erro">Não foi possível carregar o financeiro desta licitação.</p>
+}
+
+@if (dados(); as d) {
+  @if (d.andamento; as a) {
+    <ul class="placar" aria-label="Andamento">
+      <li>
+        <span>Etapa</span><strong>{{ etapa() }}</strong>
+      </li>
+      <li>
+        <span>Entregas pagas</span><strong>{{ a.entregas_pagas }} de {{ a.entregas }}</strong>
+      </li>
+      <li>
+        <span>A entregar</span><strong>{{ reais(a.a_entregar) }}</strong>
+      </li>
+      <li>
+        <span>Saldo da ata</span>
+        <strong>{{ a.saldo_ata === null ? 'Sem valor da ata' : reais(a.saldo_ata) }}</strong>
+      </li>
+    </ul>
+    @if (a.todos_pagos && a.ata_aberta) {
+      <p class="aviso info">Tudo pago. A ata ainda tem saldo e vale: pode vir outro empenho.</p>
+    }
+  }
+
+  <section class="bloco">
+    <h2>Prazo de pagamento do edital</h2>
+    <div class="prazo">
+      <label class="campo">
+        Prazo (dias)
+        <input
+          type="number"
+          min="0"
+          max="365"
+          [value]="prazoDias ?? ''"
+          (input)="prazoDias = $any($event.target).value === '' ? null : +$any($event.target).value"
+        />
+      </label>
+      <label class="marca">
+        <input
+          type="checkbox"
+          [checked]="prazoUteis"
+          (change)="prazoUteis = $any($event.target).checked"
+        />
+        Dias úteis
+      </label>
+      <label class="campo">
+        Esfera
+        <select (change)="esfera = $any($event.target).value">
+          @for (e of esferas; track e.value) {
+            <option [value]="e.value" [selected]="e.value === esfera">{{ e.label }}</option>
+          }
+        </select>
+      </label>
+      <app-button [disabled]="salvandoPrazo()" (click)="salvarPrazo()">Salvar prazo</app-button>
+    </div>
+    <p class="muted ajuda">
+      Federal: depois da nota entregue, soma 10 dias úteis (feriados nacionais e da UF) e então o
+      prazo. Estadual e municipal: só o prazo. Prazo em branco: previsão "a confirmar".
+    </p>
+  </section>
+
+  @if (d.a_ligar.length) {
+    <section class="bloco alerta">
+      <h2>Do Portal, sem entrega certa ({{ d.a_ligar.length }})</h2>
+      <p class="muted">Mais de uma entrega tem o mesmo valor, ou nenhuma tem. Escolha qual é.</p>
+      @for (doc of d.a_ligar; track doc.id) {
+        <div class="ligar">
+          <span>{{ rotuloDoc(doc) }}</span>
+          <select (change)="ligar(doc, $event)" [attr.aria-label]="'Ligar ' + doc.numero">
+            <option value="0">Ligar à entrega…</option>
+            @for (x of entregas(); track x.entrega.id) {
+              <option [value]="x.entrega.id">
+                Empenho {{ x.empenho }} · {{ reais(x.entrega.valor) }} ·
+                {{ dataBr(x.entrega.entregue_em ?? x.entrega.previsto_para) }}
+              </option>
+            }
+          </select>
+        </div>
+      }
+    </section>
+  }
+
+  @for (emp of d.empenhos; track emp.id) {
+    <section class="bloco empenho">
+      <header>
+        <div>
+          <h2>Empenho {{ emp.documento.numero }}</h2>
+          <p class="muted">
+            {{ reais(emp.valor) }} · entregue {{ reais(emp.entregue) }} · falta entregar
+            <strong>{{ reais(emp.a_entregar) }}</strong>
+          </p>
+        </div>
+        <div class="acoes">
+          <app-button variant="ghost" (click)="lancarNota(emp, null, 'fornecedor')">
+            Nota do fornecedor
+          </app-button>
+          <app-button (click)="novaEntrega(emp)"><app-icon name="plus" /> Nova entrega</app-button>
+        </div>
+      </header>
+
+      @for (e of emp.entregas; track e.id) {
+        <article class="entrega" [attr.data-situacao]="e.situacao">
+          <div class="cabeca">
+            <strong>{{ e.situacao_rotulo }}</strong>
+            <span>
+              @if (e.situacao === 'entregue') {
+                em {{ dataBr(e.entregue_em) }}
+              } @else {
+                para {{ dataBr(e.previsto_para) }}
+              }
+              · {{ e.caminho_rotulo }}
+            </span>
+            <span class="valor">{{ reais(e.valor) }}</span>
+          </div>
+
+          <p class="previsao">
+            Recebimento previsto: <strong>{{ dataBr(e.previsao) }}</strong>
+            @if (e.previsao_origem_rotulo) {
+              <span class="muted">({{ e.previsao_origem_rotulo }})</span>
+            }
+            <button type="button" class="link" (click)="mudarPrevisao(e)">Mudar</button>
+          </p>
+          @if (e.conta_receber; as c) {
+            <p class="muted">Parcela a receber: {{ c.situacao_rotulo }}</p>
+          }
+
+          @if (e.falta_banco) {
+            <p class="aviso">
+              O órgão pagou, mas falta dizer em que banco entrou.
+              <button type="button" class="link" (click)="confirmarBanco(e)">
+                Confirmar banco
+              </button>
+            </p>
+          }
+          @for (alerta of e.descasamentos; track alerta.conta) {
+            <p class="aviso">
+              {{ alerta.descricao }} vence em {{ dataBr(alerta.vencimento) }},
+              <strong>{{ alerta.dias }} dias antes</strong> de o órgão pagar.
+            </p>
+          }
+          @if (e.notas_faltando.length) {
+            <p class="falta">
+              Faltam as notas:
+              @for (n of e.notas_faltando; track n.tipo; let ultimo = $last) {
+                <button type="button" class="link" (click)="lancarNota(emp, e, n.tipo)">
+                  {{ n.rotulo }}</button
+                >{{ ultimo ? '' : ',' }}
+              }
+            </p>
+          }
+
+          @if (e.notas.length) {
+            <ul class="notas">
+              @for (n of e.notas; track n.id) {
+                <li>
+                  <span>{{ n.tipo_rotulo }} {{ n.numero }} · {{ n.emitente_nome }}</span>
+                  <span class="valor">{{ reais(n.valor) }}</span>
+                  @for (c of n.contas; track c.id) {
+                    <span class="muted conta">
+                      A pagar {{ reais(c.valor) }} · {{ dataBr(c.vencimento) }} ·
+                      {{ c.situacao_rotulo }}
+                    </span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+
+          <div class="acoes">
+            <app-button variant="ghost" (click)="lancarNota(emp, e, 'venda')"
+              >Lançar nota</app-button
+            >
+            @if (e.situacao === 'prevista') {
+              <app-button variant="ghost" (click)="marcarEntregue(e)">Marcar entregue</app-button>
+            }
+          </div>
+        </article>
+      } @empty {
+        <p class="muted">Nenhuma entrega ainda.</p>
+      }
+    </section>
+  } @empty {
+    <p class="muted vazio">
+      Ainda não há empenho com valor nesta licitação. Ele chega sozinho do Portal da Transparência.
+    </p>
+  }
+}

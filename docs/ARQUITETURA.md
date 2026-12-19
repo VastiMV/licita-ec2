@@ -115,7 +115,7 @@ manifests já usam esse nome; o valor `licita` que aparecia aqui antes nunca foi
 | `fornecedores` | model `Fornecedor` — o cadastro compartilhado de quem a empresa compra para revender; é a base que o Cotador amarra a cada item |
 | `produtos` | Fabricante › Marca › Modelo, a afinidade fornecedor↔fabricante e a tabela de preços (`PrecoFornecedor`) que o Cotador alimenta |
 | `propostas` | a etapa depois do Cotador: a proposta em Word (modelo do cliente), os documentos de habilitação conferidos e os arquivos da licitação |
-| `financeiro` | contas a pagar e a receber, contas bancárias, transferências, repetição e o calendário (GEN-109). A regra mora em `servicos.py`; toda escrita grava um `Evento` (histórico). Ver `DOMINIO.md`, seção "Financeiro — base", e `docs/specs/financeiro-base` |
+| `financeiro` | contas a pagar e a receber, contas bancárias, transferências, repetição e o calendário (GEN-109). A regra mora em `servicos.py`; toda escrita grava um `Evento` (histórico). Financeiro da licitação (GEN-110): `licitacao.py` (empenho, entregas, notas, Portal, andamento da Torre), `previsao.py` (dias úteis com `holidays`), `notas.py` (XML da NF-e/CT-e com `defusedxml`), `sinais.py` (empenho gravado vira conta) e `views_licitacao.py`. Ver `DOMINIO.md`, seções "Financeiro — base" e "Financeiro — licitação", e `docs/specs/financeiro-*` |
 | `capag` | nota CAPAG (Tesouro) de municípios e estados — o selo do card |
 | `cotador` | formação de preço de uma oportunidade (`Cotacao`/`ItemCotacao`/`OfertaFornecedor`), a conta em `formulas.py` e a proposta em .xlsx (`planilha.py`). App próprio, e não um campo novo no cotador antigo de `licitacoes`: os dois respondem perguntas diferentes e os nomes de campo colidiriam — ver a docstring de `apps/cotador/models.py` |
 | `filtros`, `alertas` | **saíram do plano** (`feat-remover-legado`, 20/09/2026). O aviso ao usuário passa a ser o sino do Licita e o Telegram, alimentados pela Sentinela e pelas sincronias — ver `TORRE.md` |
@@ -130,7 +130,8 @@ manifests já usam esse nome; o valor `licita` que aparecia aqui antes nunca foi
   etapa e o cartão — ver [`TORRE.md`](TORRE.md), seção 9), `oportunidades/`
   (busca e salvas), `ciclo/` (Cotador, Propostas, Encerradas, Descartadas),
   `empresas/`, `fornecedores/`, `produtos/`, `financeiro/` (calendário,
-  contas a pagar e a receber, contas bancárias — GEN-109), `configuracoes/`,
+  contas a pagar e a receber, contas bancárias — GEN-109; o financeiro da
+  licitação em `financeiro/licitacao/` — GEN-110), `configuracoes/`,
   `auth/`.
 - `layout/`: o menu (`sidebar/`, com a contagem por etapa), o topo
   (`navbar/` + `topo-status/`: empresa, Radar, Sentinela, sino) e o `shell/`.
@@ -294,7 +295,7 @@ task Celery, com RabbitMQ como broker:
 | `notificacoes.enviar_telegram` | a cada aviso novo do sino de "Precisa de você" (GEN-104) | manda ao Telegram (sem chave no `.env`: não faz nada) |
 | `licitacoes.completar_salva` | captura da Sentinela, quando a salva está sem órgão ou sem itens (10/11/2026), ou sem prazo ao ser criada (14/11/2026, GEN-87) | preenche pelo PNCP só o que está vazio (`completar.py`); a conferência das 7h45 pega as que ficaram para trás |
 | `licitacoes.radar` | Celery Beat | todo dia, 8h e 18h (GEN-68, 14/11/2026) — compras abertas parecidas com as salvas em 30 dias e com o que a Inside ganhou, em todos os portais (`radar.py`) |
-| `financeiro.manter_repeticoes` | Celery Beat | todo dia, 6h (GEN-109) — mantém 12 meses lançados à frente de cada conta que se repete; rodar de novo não duplica |
+| `financeiro.manter_repeticoes` | Celery Beat | todo dia, 6h (GEN-109) — mantém 12 meses lançados à frente de cada conta que se repete; rodar de novo não duplica. Desde o GEN-110 também cria a conta dos empenhos que faltam, liga liquidações e pagamentos soltos do Portal, baixa os pendentes e recalcula as previsões |
 | `capag.sincronizar_capag` | Celery Beat | a cada 30 dias — notas CAPAG do Tesouro |
 | chamadas à API do PNCP/compras.gov.br feitas por busca interativa do usuário | request síncrono da `licitacoes` view | -- ficam síncronas mesmo, são a resposta da busca; só o que não bloqueia a resposta ao usuário vira task |
 

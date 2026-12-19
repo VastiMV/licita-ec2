@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { EMPTY, Observable, catchError, concatMap, map, of } from 'rxjs';
 
 import { ProcessoCabecalho } from '../../contracts/licitacoes/encerrada.contracts';
@@ -45,6 +46,7 @@ export class TorreAcoesService {
   private readonly modal = inject(ModalService);
   private readonly torre = inject(TorreService);
   private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
 
   /**
    * A lixeira (decisão da operação, 08/11/2026): uma pergunta só, mostrando
@@ -128,10 +130,18 @@ export class TorreAcoesService {
       link_plataforma: cartao.link_plataforma,
       cotacao_id: cartao.cotacao_id,
       valor_cotado: cartao.valor_cotado,
+      com_financeiro: cartao.estagio === 'contratar' || cartao.estagio === 'receber',
     };
     return this.modal
       .abrir<ProcessoModalResultado, ProcessoCabecalho>(ProcessoModalComponent, cabecalho)
-      .pipe(concatMap((resultado) => (resultado === 'cotacao' ? this.cotar(cartao) : of(false))));
+      .pipe(
+        concatMap((resultado) => {
+          if (resultado === 'cotacao') return this.cotar(cartao);
+          if (resultado === 'financeiro')
+            void this.router.navigate(['/financeiro/licitacoes', cartao.id]);
+          return of(false);
+        }),
+      );
   }
 
   private cotar(cartao: CartaoTorre): Observable<boolean> {

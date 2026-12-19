@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 
 import {
   Calendario,
@@ -52,6 +53,7 @@ export function somarMes(mes: string, n: number): string {
 export class CalendarioPage implements OnInit {
   private readonly service = inject(FinanceiroService);
   private readonly modal = inject(ModalService);
+  private readonly router = inject(Router);
 
   protected readonly reais = reais;
   protected readonly dataBr = dataBr;
@@ -98,7 +100,13 @@ export class CalendarioPage implements OnInit {
     return Number(valor) !== 0;
   }
 
+  /** A linha "A entregar" (saldo do empenho, sem id) abre o financeiro da
+   * licitação; as outras, o detalhe da conta. */
   protected abrir(conta: ContaResumo): void {
+    if (conta.id === null) {
+      void this.router.navigate(['/financeiro/licitacoes', conta.oportunidade]);
+      return;
+    }
     this.modal
       .abrir<boolean, DetalheModalDados>(DetalheModalComponent, { id: conta.id })
       .subscribe((mudou) => mudou && this.carregar());

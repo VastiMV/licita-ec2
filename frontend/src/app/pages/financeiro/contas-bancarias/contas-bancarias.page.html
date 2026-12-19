@@ -26,6 +26,9 @@
         @if (!c.ativa) {
           <span class="etiqueta">Desativada</span>
         }
+        @if (c.recebe_dos_orgaos) {
+          <span class="etiqueta">Recebe dos órgãos</span>
+        }
         <p class="muted">
           Saldo inicial {{ reais(c.saldo_inicial) }} em {{ dataBr(c.data_saldo_inicial) }}
         </p>

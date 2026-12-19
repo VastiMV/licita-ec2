@@ -466,8 +466,8 @@ empresa e os arquivos da licitação.
 Implementado em 19/12/2026, a partir de
 [`specs/financeiro-base`](specs/financeiro-base/spec.md). É o "livro-caixa"
 padrão: contas a pagar e a receber, contas bancárias e o calendário. As
-partes de licitação (empenho, nota, Portal), de segurança (boleto) e de
-relatórios vêm nas specs 2 a 5.
+partes de licitação (empenho, nota, Portal) estão na seção seguinte
+(GEN-110); segurança (boleto) e relatórios vêm nas specs 3 a 5.
 
 | Entidade | O que é |
 |---|---|
@@ -508,6 +508,73 @@ relatórios vêm nas specs 2 a 5.
    parte e não entra no saldo previsto.
 9. **Qualquer usuário logado usa** o financeiro (não há perfis — decisão registrada no
    [PRD do financeiro](specs/financeiro/prd.md)).
+
+### Financeiro — licitação (`apps/financeiro`, GEN-110)
+
+Implementado em 19/12/2026, a partir de
+[`specs/financeiro-licitacao`](specs/financeiro-licitacao/spec.md). Liga o
+financeiro às licitações: empenho, entrega, notas e o Portal da
+Transparência. Tela: `/financeiro/licitacoes/<id>`, aberta pelo botão
+**Financeiro** do modal Processo (Torre, de Contratar em diante).
+
+| Entidade | O que é |
+|---|---|
+| `ContaEmpenho` | a conta a receber de um empenho com valor: o valor total e o **saldo a entregar** (valor − entregas com nota de venda) |
+| `EntregaFinanceira` | uma entrega do empenho: prevista ou entregue, caminho (normal ou triangulação), a previsão de recebimento e de onde ela veio (estimada, real, liquidação, manual), a parcela a receber, a liquidação e o pagamento do Portal |
+| `NotaFiscal` | nota do fornecedor, remessa, venda ou frete; por XML (NF-e, CT-e) ou digitada; o arquivo fica no Armazenamento |
+| `OportunidadeSalva` (campos novos) | `prazo_pagamento_dias` (sugere 30), `prazo_pagamento_uteis` (sugere corridos) e `esfera` (federal, estadual, municipal; vem do PNCP) |
+| `ContaBancaria.recebe_dos_orgaos` | a conta onde o pagamento do Portal baixa sozinho. Só uma por vez |
+
+**Regras.**
+
+1. **Empenho com valor vira conta a receber** sozinho (sinal ao gravar o
+   `DocumentoFinanceiro`). O saldo a entregar começa no valor do empenho.
+2. **Entrega com nota de venda vira uma parcela a receber** com o valor da
+   nota. Entregar mais que o saldo do empenho é recusado. Uma nota de venda
+   por entrega.
+3. **Nota do fornecedor e CT-e criam contas a pagar.** Vencimento: o da
+   nota (duplicatas do XML); senão, a condição de pagamento do cadastro do
+   fornecedor; senão, "data a confirmar". Nota do fornecedor sem entrega
+   cria a entrega prevista (data = emissão + prazo de entrega do
+   fornecedor).
+4. **Nota repetida é recusada:** mesma chave, ou mesmo número + série +
+   emitente. No XML da NF-e também se confere a empresa (CNPJs das
+   Empresas do tenant): a nota do fornecedor precisa ter a empresa como
+   destinatária, e a nota de venda precisa ser emitida por ela. Nota
+   digitada não passa por essa conferência. Só a nota do fornecedor pode
+   vir sem entrega.
+5. **Notas que faltam:** caminho normal pede fornecedor e venda;
+   triangulação pede fornecedor, remessa, venda e frete.
+6. **Previsão de recebimento.** Federal: data da nota entregue ao órgão +
+   **10 dias úteis** (feriados nacionais e da UF; municipais não contam) +
+   prazo do edital. Estadual e municipal: nota + prazo. Sem prazo:
+   "data a confirmar". Entrega só prevista usa a data prevista (estimada).
+7. **A liquidação do Portal manda:** chegando, a previsão vira data da
+   liquidação + prazo, mesmo por cima de uma data manual. Data manual pede
+   motivo e fica no histórico.
+8. **Pagamento do Portal** liga à parcela de **mesmo valor** na mesma
+   licitação e baixa na conta "recebe dos órgãos". Sem conta marcada, a
+   parcela fica "o órgão pagou, falta confirmar o banco". Dois pares
+   possíveis ou nenhum: fica **a ligar** e a pessoa escolhe a entrega.
+9. **Descasamento:** conta a pagar da entrega que vence antes da previsão de
+   recebimento gera alerta com os dias de diferença. Calculado na hora.
+10. **Saldo a entregar** aparece em "Data a confirmar" no calendário, fora
+    do saldo previsto.
+11. **Torre:** ver [`TORRE.md`](TORRE.md), seção 2 — Recebido só com todos
+    os empenhos pagos e a ata vencida ou sem saldo.
+12. **Migração (19/12/2026):** licitações que já tinham empenho com valor
+    ganharam a `ContaEmpenho`; cada `Entrega` antiga virou entrega
+    "entregue" do primeiro empenho. Com 1 empenho e 1 entrega, a parcela foi
+    criada com o valor do empenho e a liquidação e o pagamento de mesmo
+    valor foram ligados. Com várias entregas, as parcelas ficam para a
+    operação lançar a nota de venda.
+13. **Empenho com entregas não se apaga** (a API recusa). Sem entregas,
+    apagar o empenho apaga a conta dele.
+
+**Escolhas técnicas (a confirmar com a operação).** O Distrito Federal
+entra como esfera estadual. Ata sem vigência e sem valor não segura o
+Recebido. Quantidades por item são guardadas como texto livre; o saldo é
+controlado por valor.
 
 ## Regras de negócio confirmadas contra as APIs reais
 
@@ -866,3 +933,4 @@ acima parecer estranha, a razão costuma estar aqui.
 | 19/11/2026 | **Telegram volta a receber os avisos automáticos** (GEN-103): o worker não enxergava a tarefa `notificacoes.enviar_telegram` (estava fora de `tasks.py`) e jogava fora todo aviso desde 10/11. O botão "Testar Telegram" funcionava porque não passa pelo worker. Decisão da dona (19/11/2026): **sem filtro** por enquanto, todo aviso novo vai para o Telegram; o filtro fica para o cartão do sino |
 | 19/11/2026 | **Sino em duas partes e chamar a atenção** (GEN-104): "Precisa de você" (pregoeiro, convocação, desconto, recurso, compra suspensa/revogada/anulada, Sentinela parada) em cima e no número vermelho; o resto em "Para saber", recolhido. Só "Precisa de você" vai para o Telegram, faz o sino tremer, o título da aba piscar e vira balão do Windows (Sentinela 0.2.9). Resultado: um aviso por compra e por dia; resultado antigo na 1ª leitura não avisa; compra "xeretar" que virou dele para de ler os outros itens; fora dos favoritos uma vez por compra. **Por quê:** 7 resultados da Dispensa 12/2026 esconderam as mensagens do pregoeiro (18/11/2026). Decisões da dona, 19/11/2026 |
 | 19/12/2026 | **Financeiro — base** (GEN-109, spec 1 do [PRD do financeiro](specs/financeiro/prd.md)): contas a pagar e a receber, contas bancárias, transferências, parcelas, repetição como evento de calendário e o calendário com saldo previsto. Nada se apaga: cancelar e desfazer pagamento pedem motivo. Regras na seção "Financeiro — base" acima |
+| 19/12/2026 | **Financeiro — licitação** (GEN-110, spec 2): empenho vira conta a receber; entrega com nota de venda vira parcela; notas do fornecedor e CT-e viram contas a pagar; previsão federal com 10 dias úteis + prazo do edital; pagamento do Portal baixa na conta "recebe dos órgãos" (sem ela, "falta confirmar o banco"); saldo a entregar em "Data a confirmar". **Por quê:** a operação respondeu "A" às duas perguntas da spec (banco padrão; saldo fora do previsto). Regras na seção "Financeiro — licitação" acima |

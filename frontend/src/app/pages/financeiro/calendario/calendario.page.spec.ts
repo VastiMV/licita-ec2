@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { Calendario } from '../../../contracts/financeiro/financeiro.contracts';
@@ -35,6 +36,18 @@ const CAL: Calendario = {
       situacao: 'aberta',
       situacao_rotulo: 'Em aberto',
     },
+    {
+      id: null,
+      empenho: 3,
+      oportunidade: 12,
+      descricao: 'A entregar · empenho 2026NE1',
+      natureza: 'receber',
+      valor: '6000.00',
+      em_aberto: '6000.00',
+      vencimento: null,
+      situacao: 'a_entregar',
+      situacao_rotulo: 'A entregar',
+    },
   ],
   vencidas: [],
 };
@@ -47,6 +60,7 @@ describe('CalendarioPage', () => {
     TestBed.configureTestingModule({
       imports: [CalendarioPage],
       providers: [
+        provideRouter([]),
         { provide: FinanceiroService, useValue: service },
         { provide: ModalService, useValue: { abrir: vi.fn(() => of(false)) } },
       ],
@@ -71,7 +85,7 @@ describe('CalendarioPage', () => {
 
   it('conta sem data aparece na lista à parte', () => {
     const { fixture } = montar();
-    expect(fixture.nativeElement.textContent).toContain('Data a confirmar (1)');
+    expect(fixture.nativeElement.textContent).toContain('Data a confirmar (2)');
     expect(fixture.nativeElement.textContent).toContain('Nota SupraPet');
   });
 
@@ -83,5 +97,13 @@ describe('CalendarioPage', () => {
     expect(service.calendario).toHaveBeenLastCalledWith(
       somarMes(service.calendario.mock.calls[0][0] as string, 1),
     );
+  });
+
+  it('saldo a entregar abre o financeiro da licitação, não o detalhe da conta', () => {
+    const { fixture } = montar();
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const linhas = [...fixture.nativeElement.querySelectorAll('.conta')] as HTMLButtonElement[];
+    linhas.find((b) => b.textContent?.includes('A entregar'))!.click();
+    expect(navegar).toHaveBeenCalledWith(['/financeiro/licitacoes', 12]);
   });
 });

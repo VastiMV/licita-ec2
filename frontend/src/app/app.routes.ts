@@ -165,6 +165,14 @@ export const routes: Routes = [
                 (m) => m.ContasBancariasPage,
               ),
           },
+          // O financeiro de uma licitação (GEN-110): empenhos, entregas e notas.
+          {
+            path: 'licitacoes/:id',
+            loadComponent: () =>
+              import('./pages/financeiro/licitacao/licitacao.page').then(
+                (m) => m.LicitacaoFinanceiroPage,
+              ),
+          },
         ],
       },
       {

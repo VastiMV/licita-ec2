@@ -4,6 +4,7 @@ import { CartaoTorre } from '../../../contracts/licitacoes/torre.contracts';
 import { IconComponent } from '../../../shared/ui/icon/icon.component';
 import {
   compraDoCartao,
+  financeiroDoCartao,
   ganhandoDoCartao,
   linhaDoCartao,
   localDoCartao,
@@ -51,4 +52,5 @@ export class TorreCartaoComponent {
   protected readonly ganhando = computed(() => ganhandoDoCartao(this.cartao()));
   protected readonly trilha = computed(() => trilhaDoCartao(this.cartao()));
   protected readonly prazo = computed(() => prazoDoCartao(this.cartao()));
+  protected readonly financeiro = computed(() => financeiroDoCartao(this.cartao()));
 }

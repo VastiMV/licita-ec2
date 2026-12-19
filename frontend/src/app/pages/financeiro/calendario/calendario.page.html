@@ -94,7 +94,7 @@
     <section class="lista">
       <h3>Data a confirmar ({{ d.sem_data.length }})</h3>
       <p class="muted">Não entram no saldo previsto até ter data.</p>
-      @for (c of d.sem_data; track c.id) {
+      @for (c of d.sem_data; track c.id ?? 'empenho-' + c.empenho) {
         <button type="button" class="conta" (click)="abrir(c)">
           <span>{{ c.descricao }}</span>
           <span [class.entrada]="c.natureza === 'receber'" [class.saida]="c.natureza === 'pagar'">{{

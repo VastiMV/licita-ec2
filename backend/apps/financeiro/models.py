@@ -56,6 +56,11 @@ class ContaBancaria(models.Model):
     saldo_inicial = _dinheiro("saldo inicial", default=ZERO)
     data_saldo_inicial = models.DateField("saldo inicial em")
     ativa = models.BooleanField("ativa", default=True)
+    recebe_dos_orgaos = models.BooleanField(
+        "recebe os pagamentos dos órgãos",
+        default=False,
+        help_text="O pagamento que o Portal da Transparência mostra é baixado nesta conta (GEN-110).",
+    )
     criada_em = models.DateTimeField("criada em", auto_now_add=True)
 
     objects = TenantQuerySet.as_manager()
@@ -145,6 +150,10 @@ class Conta(models.Model):
         RegraRepeticao, related_name="ocorrencias_geradas", null=True, blank=True, on_delete=models.PROTECT
     )
     sequencia = models.PositiveIntegerField("ocorrência", null=True, blank=True)
+    nota = models.ForeignKey(
+        "NotaFiscal", related_name="contas", null=True, blank=True, on_delete=models.PROTECT,
+        help_text="A nota do fornecedor ou do frete que gerou esta conta a pagar (GEN-110).",
+    )
     criada_por = _usuario()
     criada_em = models.DateTimeField("lançada em", auto_now_add=True)
     atualizada_em = models.DateTimeField("atualizada em", auto_now=True)
@@ -253,3 +262,147 @@ class Evento(models.Model):
         verbose_name = "evento do financeiro"
         verbose_name_plural = "eventos do financeiro"
         ordering = ["-quando", "-id"]
+
+
+# ---------------------------------------------------------------------------
+# Financeiro — licitação (GEN-110, docs/specs/financeiro-licitacao)
+# ---------------------------------------------------------------------------
+
+
+class ContaEmpenho(models.Model):
+    """A conta a receber de um empenho (ADR-002): o empenho é a conta e cada
+    entrega com nota de venda é uma parcela (`EntregaFinanceira.conta_receber`).
+    O que ainda não foi entregue é o **saldo a entregar**."""
+
+    tenant = tenant_campo("contas_empenho")
+    documento = models.OneToOneField(
+        "licitacoes.DocumentoFinanceiro", related_name="conta_financeira", on_delete=models.PROTECT
+    )
+    oportunidade = models.ForeignKey(
+        "licitacoes.OportunidadeSalva", related_name="contas_empenho", on_delete=models.PROTECT
+    )
+    valor = _dinheiro("valor do empenho")
+    criada_em = models.DateTimeField("criada em", auto_now_add=True)
+
+    objects = TenantQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "conta a receber do empenho"
+        verbose_name_plural = "contas a receber de empenhos"
+        ordering = ["documento__data", "pk"]
+
+    def __str__(self) -> str:
+        return f"Empenho {self.documento.numero}"
+
+
+class EntregaFinanceira(models.Model):
+    """Uma entrega de um empenho: nasce **prevista** (a nota do fornecedor foi
+    lançada) e passa a **entregue** quando a mercadoria chega. A nota de venda
+    dá o valor da parcela (`conta_receber`)."""
+
+    class Situacao(models.TextChoices):
+        PREVISTA = "prevista", "Prevista"
+        ENTREGUE = "entregue", "Entregue"
+
+    class Caminho(models.TextChoices):
+        NORMAL = "normal", "Normal"
+        TRIANGULACAO = "triangulacao", "Triangulação"
+
+    class Origem(models.TextChoices):
+        ESTIMADA = "estimada", "Estimada"
+        REAL = "real", "Pela entrega"
+        LIQUIDACAO = "liquidacao", "Pela liquidação"
+        MANUAL = "manual", "Manual"
+
+    tenant = tenant_campo("entregas_financeiras")
+    conta_empenho = models.ForeignKey(ContaEmpenho, related_name="entregas", on_delete=models.PROTECT)
+    situacao = models.CharField("situação", max_length=10, choices=Situacao.choices, default=Situacao.PREVISTA)
+    previsto_para = models.DateField("chegada prevista", null=True, blank=True)
+    entregue_em = models.DateField("entregue em", null=True, blank=True)
+    nota_entregue_em = models.DateField("nota entregue ao órgão em", null=True, blank=True)
+    caminho = models.CharField("caminho das notas", max_length=14, choices=Caminho.choices, default=Caminho.NORMAL)
+    itens = models.JSONField("quantidades por item", default=list, blank=True)
+    entrega = models.OneToOneField(
+        "licitacoes.Entrega", related_name="financeira", null=True, blank=True, on_delete=models.SET_NULL
+    )
+    conta_receber = models.OneToOneField(
+        "Conta", related_name="entrega_empenho", null=True, blank=True, on_delete=models.PROTECT
+    )
+    previsao = models.DateField("previsão de recebimento", null=True, blank=True)
+    previsao_origem = models.CharField("origem da previsão", max_length=10, choices=Origem.choices, blank=True)
+    liquidacao = models.ForeignKey(
+        "licitacoes.DocumentoFinanceiro", related_name="+", null=True, blank=True, on_delete=models.SET_NULL
+    )
+    pagamento = models.ForeignKey(
+        "licitacoes.DocumentoFinanceiro", related_name="+", null=True, blank=True, on_delete=models.SET_NULL
+    )
+    observacao = models.TextField("observação", blank=True)
+    criada_em = models.DateTimeField("criada em", auto_now_add=True)
+
+    objects = TenantQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "entrega do empenho"
+        verbose_name_plural = "entregas dos empenhos"
+        ordering = ["criada_em", "pk"]
+
+    def __str__(self) -> str:
+        return f"Entrega {self.pk} do {self.conta_empenho}"
+
+    @property
+    def valor(self) -> Decimal:
+        return self.conta_receber.valor if self.conta_receber_id else ZERO
+
+
+class NotaFiscal(models.Model):
+    """Nota fiscal de uma entrega, lida do XML (NF-e, CT-e) ou digitada com o
+    PDF (ADR-003). A do fornecedor e a do frete viram contas a pagar
+    (`Conta.nota`); a de venda dá o valor da parcela."""
+
+    class Tipo(models.TextChoices):
+        FORNECEDOR = "fornecedor", "Venda do fornecedor"
+        REMESSA = "remessa", "Remessa (fornecedor → órgão)"
+        VENDA = "venda", "Venda da Inside"
+        FRETE = "frete", "Frete (CT-e)"
+
+    class Modelo(models.TextChoices):
+        NFE = "nfe", "NF-e (XML)"
+        CTE = "cte", "CT-e (XML)"
+        DIGITADA = "digitada", "Digitada"
+
+    tenant = tenant_campo("notas_fiscais")
+    entrega = models.ForeignKey(EntregaFinanceira, related_name="notas", on_delete=models.PROTECT)
+    tipo = models.CharField("tipo", max_length=10, choices=Tipo.choices)
+    modelo = models.CharField("modelo", max_length=8, choices=Modelo.choices)
+    chave = models.CharField("chave de acesso", max_length=44, blank=True)
+    numero = models.CharField("número", max_length=20)
+    serie = models.CharField("série", max_length=5, blank=True)
+    emitente_cnpj = models.CharField("CNPJ do emitente", max_length=14)
+    emitente_nome = models.CharField("emitente", max_length=255, blank=True)
+    destinatario_cnpj = models.CharField("CNPJ do destinatário", max_length=14, blank=True)
+    valor = _dinheiro("valor da nota")
+    emissao = models.DateField("emissão")
+    fornecedor = models.ForeignKey(
+        "fornecedores.Fornecedor", related_name="+", null=True, blank=True, on_delete=models.SET_NULL
+    )
+    arquivo = models.CharField("arquivo (chave no armazenamento)", max_length=500, blank=True)
+    nome_arquivo = models.CharField("nome do arquivo", max_length=255, blank=True)
+    criada_por = _usuario()
+    criada_em = models.DateTimeField("lançada em", auto_now_add=True)
+
+    objects = TenantQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "nota fiscal"
+        verbose_name_plural = "notas fiscais"
+        ordering = ["emissao", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "chave"], condition=~Q(chave=""), name="nota_chave_unica"),
+            models.UniqueConstraint(
+                fields=["tenant", "emitente_cnpj", "numero", "serie"], name="nota_numero_emitente_unico"
+            ),
+            models.CheckConstraint(condition=Q(valor__gt=0), name="nota_valor_positivo"),
+        ]
+
+    def __str__(self) -> str:
+        return f"NF {self.numero} ({self.get_tipo_display()})"

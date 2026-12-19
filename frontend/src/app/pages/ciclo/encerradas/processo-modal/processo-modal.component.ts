@@ -32,7 +32,7 @@ import {
 const COMPRAS_GOV = 'https://cnetmobile.estaleiro.serpro.gov.br/';
 
 /** O que o modal pede a quem abriu: hoje, só abrir a cotação. */
-export type ProcessoModalResultado = 'cotacao';
+export type ProcessoModalResultado = 'cotacao' | 'financeiro';
 
 /**
  * O processo de uma licitação: onde está ou onde parou, e por quê. Fases
@@ -179,6 +179,11 @@ export class ProcessoModalComponent implements OnInit {
 
   protected verCotacao(): void {
     this.dialogRef.close('cotacao');
+  }
+
+  /** O financeiro da licitação (GEN-110) — só depois de homologada. */
+  protected verFinanceiro(): void {
+    this.dialogRef.close('financeiro');
   }
 
   protected fechar(): void {

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { of } from 'rxjs';
 
 import { TorreService } from '../../services/licitacoes/torre.service';
@@ -101,6 +102,21 @@ describe('TorreAcoesService', () => {
       expect(modal.abrir).toHaveBeenNthCalledWith(1, ProcessoModalComponent, expect.anything());
       expect(modal.abrir).toHaveBeenNthCalledWith(2, CotadorModalComponent, expect.anything());
       expect(recargas).toEqual([true]);
+    });
+
+    it('"Financeiro" no Processo leva à página do financeiro da licitação (GEN-110)', () => {
+      const { acoes, modal } = servico('financeiro');
+      const router = TestBed.inject(Router);
+      const navegar = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const cartao = { ...FARROUPILHA, estagio: 'receber' as const, salva: SALVA };
+
+      acoes.abrir(cartao).subscribe();
+
+      expect(modal.abrir).toHaveBeenCalledWith(
+        ProcessoModalComponent,
+        expect.objectContaining({ com_financeiro: true }),
+      );
+      expect(navegar).toHaveBeenCalledWith(['/financeiro/licitacoes', cartao.id]);
     });
   });
 

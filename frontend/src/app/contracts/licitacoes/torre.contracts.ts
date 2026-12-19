@@ -4,6 +4,7 @@
  * licitação fica na etapa do item da empresa que está mais adiante.
  */
 
+import { AndamentoFinanceiro } from '../financeiro/licitacao.contracts';
 import { OportunidadeSalvaResponse } from './oportunidade-salva.contracts';
 
 export type EstagioTorre = 'preparar' | 'disputar' | 'contratar' | 'receber';
@@ -90,6 +91,8 @@ export interface CartaoTorre {
   readonly itens_proximos: number;
   /** Já ordenadas: alerta, aviso, informação. */
   readonly etiquetas: readonly EtiquetaTorre[];
+  /** Do Empenho ao Recebido pelo financeiro (GEN-110); nulo sem empenho lá. */
+  readonly financeiro?: AndamentoFinanceiro | null;
 }
 
 export interface EtapaDoEstagio {

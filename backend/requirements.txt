@@ -27,6 +27,12 @@ httpx==0.28.1
 # planilha de proposta do Cotador (apps/cotador/planilha.py).
 openpyxl==3.1.5
 
+# Financeiro — licitação (GEN-110): feriados nacionais e da UF para os dias
+# úteis da previsão de pagamento (ADR-005) e leitura segura do XML da NF-e e
+# do CT-e (ADR-003).
+holidays==0.111
+defusedxml==0.7.1
+
 # A proposta comercial em Word a partir do modelo do cliente
 # (apps/propostas/documento.py). Traz o python-docx junto.
 docxtpl==0.20.2

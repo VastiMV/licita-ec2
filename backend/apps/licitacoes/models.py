@@ -200,6 +200,22 @@ class OportunidadeSalva(models.Model):
         help_text="Gravado junto com o autor: o nome continua aqui se o usuário for excluído.",
     )
 
+    # Financeiro — licitação (GEN-110): o prazo de pagamento do edital e a
+    # esfera do órgão definem a previsão de recebimento (ver
+    # `apps/financeiro/previsao.py`). Federal soma 10 dias úteis.
+    prazo_pagamento_dias = models.PositiveIntegerField(
+        "prazo de pagamento (dias)", null=True, blank=True, default=30,
+        help_text="Do edital. Vazio = previsão \"data a confirmar\".",
+    )
+    prazo_pagamento_uteis = models.BooleanField("prazo em dias úteis", default=False)
+    esfera = models.CharField(
+        "esfera do órgão",
+        max_length=10,
+        blank=True,
+        choices=[("federal", "Federal"), ("estadual", "Estadual"), ("municipal", "Municipal")],
+        help_text="Do PNCP (preenchida sozinha), editável.",
+    )
+
     objects = OportunidadeSalvaQuerySet.as_manager()
 
     class Meta:
