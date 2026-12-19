@@ -120,6 +120,9 @@ class RegraRepeticao(models.Model):
     natureza = models.CharField("natureza", max_length=8)
     descricao = models.CharField("descrição", max_length=255)
     valor = _dinheiro("valor")
+    fornecedor = models.ForeignKey(
+        "fornecedores.Fornecedor", related_name="+", null=True, blank=True, on_delete=models.SET_NULL
+    )
     criada_em = models.DateTimeField("criada em", auto_now_add=True)
 
     objects = TenantQuerySet.as_manager()
@@ -154,6 +157,11 @@ class Conta(models.Model):
         "NotaFiscal", related_name="contas", null=True, blank=True, on_delete=models.PROTECT,
         help_text="A nota do fornecedor ou do frete que gerou esta conta a pagar (GEN-110).",
     )
+    fornecedor = models.ForeignKey(
+        "fornecedores.Fornecedor", related_name="contas_financeiras", null=True, blank=True,
+        on_delete=models.SET_NULL,
+        help_text="Quem recebe (GEN-111). Vem da nota; boleto e PIX só pagam com ele (o favorecido é comparado).",
+    )
     criada_por = _usuario()
     criada_em = models.DateTimeField("lançada em", auto_now_add=True)
     atualizada_em = models.DateTimeField("atualizada em", auto_now=True)
@@ -181,8 +189,18 @@ class Baixa(models.Model):
     Várias baixas quitam aos poucos. Desfeita, deixa de contar e fica no
     histórico."""
 
+    class Forma(models.TextChoices):
+        BOLETO = "boleto", "Boleto"
+        PIX = "pix", "PIX"
+        TRANSFERENCIA = "transferencia", "Transferência"
+        DINHEIRO = "dinheiro", "Dinheiro"
+        DEBITO = "debito", "Débito automático"
+        OUTRO = "outro", "Outro"
+
     conta = models.ForeignKey(Conta, related_name="baixas", on_delete=models.PROTECT)
     conta_bancaria = models.ForeignKey(ContaBancaria, related_name="baixas", on_delete=models.PROTECT)
+    forma = models.CharField("forma", max_length=16, choices=Forma.choices, blank=True,
+                             help_text="Como foi pago (GEN-111). Vazio nas baixas antigas e nos recebimentos.")
     data = models.DateField("data")
     valor = _dinheiro("valor abatido")
     juros = _dinheiro("juros", default=ZERO)
@@ -242,6 +260,8 @@ class Evento(models.Model):
         CRIOU_CONTA_BANCARIA = "criou_conta_bancaria", "Criou a conta bancária"
         EDITOU_CONTA_BANCARIA = "editou_conta_bancaria", "Editou a conta bancária"
         DESATIVOU_CONTA_BANCARIA = "desativou_conta_bancaria", "Desativou a conta bancária"
+        CONFERIU = "conferiu", "Conferiu o boleto ou PIX"
+        BLOQUEOU = "bloqueou", "Bloqueou: favorecido diferente"
 
     tenant = tenant_campo("eventos_financeiro")
     conta = models.ForeignKey(Conta, related_name="eventos", null=True, blank=True, on_delete=models.PROTECT)
@@ -406,3 +426,40 @@ class NotaFiscal(models.Model):
 
     def __str__(self) -> str:
         return f"NF {self.numero} ({self.get_tipo_display()})"
+
+
+class ConferenciaPagamento(models.Model):
+    """A conferência antes de pagar por boleto ou PIX (GEN-111, spec
+    financeiro-seguranca). Guarda o que foi lido e o favorecido que o banco
+    mostrou. Toda tentativa fica registrada, inclusive as bloqueadas."""
+
+    class Resultado(models.TextChoices):
+        LIBERADA = "liberada", "Liberada"
+        DIVERGENTE = "divergente", "Divergente (falta o motivo)"
+        BLOQUEADA = "bloqueada", "Bloqueada: favorecido diferente"
+
+    tenant = tenant_campo("conferencias_pagamento")
+    conta = models.ForeignKey(Conta, related_name="conferencias", on_delete=models.PROTECT)
+    forma = models.CharField("forma", max_length=16, choices=Baixa.Forma.choices)
+    linha = models.CharField("linha digitável", max_length=60, blank=True)
+    tipo_boleto = models.CharField("tipo do boleto", max_length=16, blank=True)
+    banco = models.CharField("banco", max_length=3, blank=True)
+    valor_lido = models.DecimalField("valor lido", max_digits=18, decimal_places=2, null=True, blank=True)
+    vencimento_lido = models.DateField("vencimento lido", null=True, blank=True)
+    favorecido_nome = models.CharField("favorecido (nome)", max_length=255, blank=True)
+    favorecido_documento = models.CharField("favorecido (CNPJ)", max_length=20, blank=True)
+    divergencias = models.JSONField("divergências", default=list, blank=True)
+    resultado = models.CharField("resultado", max_length=12, choices=Resultado.choices)
+    motivo = models.TextField("motivo para seguir", blank=True)
+    baixa = models.OneToOneField(Baixa, related_name="conferencia", null=True, blank=True,
+                                 on_delete=models.SET_NULL)
+    criada_por = _usuario()
+    criada_em = models.DateTimeField("conferida em", auto_now_add=True)
+
+    objects = TenantQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "conferência de pagamento"
+        verbose_name_plural = "conferências de pagamento"
+        ordering = ["-criada_em", "-id"]
+

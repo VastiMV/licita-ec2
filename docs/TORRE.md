@@ -621,6 +621,11 @@ Disputar › Aguardando sessão. Decisões da operação:
     ao Telegram e vira balão da Sentinela. O resto é "Para saber", recolhido.
     **Por quê:** 7 resultados da Dispensa 12/2026 de uma vez esconderam as
     mensagens do pregoeiro (18/11/2026).
+  - **Desde 19/12/2026 (GEN-111), os avisos urgentes do financeiro** também
+    são "Precisa de você" (`FINANCEIRO_URGENTE`): vence amanhã, vencida,
+    descasamento, boleto divergente, favorecido diferente e dados bancários
+    trocados. Ver [`DOMINIO.md`](DOMINIO.md), "Financeiro — segurança e
+    avisos".
   - **Resultado: um aviso por compra e por dia**, uma linha por item (antes,
     um por item).
   - **Resultado que já tinha saído** na primeira leitura de um item

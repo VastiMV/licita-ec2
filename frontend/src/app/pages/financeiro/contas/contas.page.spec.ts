@@ -24,6 +24,7 @@ const CONTA: Conta = {
   observacao: '',
   cancelada_em: null,
   motivo_cancelamento: '',
+  fornecedor: null,
 };
 
 describe('ContasPage', () => {

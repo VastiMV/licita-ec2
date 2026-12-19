@@ -9,6 +9,7 @@ A lista segue o mesmo contrato da tabela de oportunidades salvas (`busca`,
 from __future__ import annotations
 
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -74,6 +75,21 @@ class FornecedoresView(APIView):
         return Response(serializer.data, status=201)
 
 
+# GEN-111 (spec financeiro-seguranca): trocar os dados bancários de um
+# fornecedor é o golpe mais comum depois do boleto adulterado. Avisa no sino
+# e no Telegram quem trocou e quando, sem os dados.
+DADOS_BANCARIOS = {"dados_bancarios": "banco/agência/conta", "chave_pix": "a chave PIX"}
+
+
+def _avisar_troca_bancaria(fornecedor: Fornecedor, antes: dict, usuario) -> None:
+    mudou = [rotulo for campo, rotulo in DADOS_BANCARIOS.items()
+             if (antes[campo] or "").strip() != (getattr(fornecedor, campo) or "").strip()]
+    if mudou:
+        from apps.financeiro.avisos import dados_bancarios_trocados
+
+        dados_bancarios_trocados(fornecedor, usuario, timezone.now(), mudou)
+
+
 class FornecedorView(APIView):
     """`GET/PUT/DELETE /api/fornecedores/<id>/`.
 
@@ -88,9 +104,11 @@ class FornecedorView(APIView):
 
     def put(self, request: Request, pk: int) -> Response:
         fornecedor = get_object_or_404(Fornecedor, pk=pk)
+        antes = {campo: getattr(fornecedor, campo) for campo in DADOS_BANCARIOS}
         serializer = FornecedorSerializer(fornecedor, data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        _avisar_troca_bancaria(fornecedor, antes, request.user)
         return Response(serializer.data)
 
     def delete(self, request: Request, pk: int) -> Response:

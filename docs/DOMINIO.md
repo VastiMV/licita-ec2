@@ -467,7 +467,8 @@ Implementado em 19/12/2026, a partir de
 [`specs/financeiro-base`](specs/financeiro-base/spec.md). É o "livro-caixa"
 padrão: contas a pagar e a receber, contas bancárias e o calendário. As
 partes de licitação (empenho, nota, Portal) estão na seção seguinte
-(GEN-110); segurança (boleto) e relatórios vêm nas specs 3 a 5.
+(GEN-110); segurança e avisos, logo depois (GEN-111); relatórios vêm nas
+specs 4 e 5.
 
 | Entidade | O que é |
 |---|---|
@@ -575,6 +576,71 @@ Transparência. Tela: `/financeiro/licitacoes/<id>`, aberta pelo botão
 entra como esfera estadual. Ata sem vigência e sem valor não segura o
 Recebido. Quantidades por item são guardadas como texto livre; o saldo é
 controlado por valor.
+
+### Financeiro — segurança e avisos (`apps/financeiro`, GEN-111)
+
+Implementado em 19/12/2026, a partir de
+[`specs/financeiro-seguranca`](specs/financeiro-seguranca/spec.md). Protege
+o pagamento contra o golpe do boleto (código ou favorecido trocado) e avisa
+o que vence, atrasa ou descasa.
+
+| Entidade | O que é |
+|---|---|
+| `Conta.fornecedor` | quem recebe a conta a pagar (opcional). Conta que nasce de nota do fornecedor já vem com ele. A série que se repete herda o fornecedor |
+| `Baixa.forma` | como foi pago: boleto, PIX, transferência, dinheiro, débito ou outro (recebimento: vazio) |
+| `ConferenciaPagamento` | uma conferência antes de pagar: forma, linha digitável, o que o boleto diz (banco, valor, vencimento), o favorecido que o banco mostrou (nome e CNPJ), as divergências, o resultado (liberada, divergente, bloqueada), o motivo e a baixa que a usou |
+
+**Regras.**
+
+1. **Boleto e PIX passam pela conferência.** Conta a pagar com forma boleto
+   ou PIX só paga com uma conferência **liberada**, da mesma conta e da
+   mesma forma, que ainda não foi usada. Transferência, dinheiro, débito e
+   outro pagam como antes. *Decisão da operação, 19/12/2026.*
+2. **Ler o boleto.** O Licita lê a linha digitável (47 dígitos: bancário;
+   48: concessionária; 44: código de barras) e confere os dígitos. O
+   vencimento usa o fator de vencimento com o **reinício de 22/02/2025**
+   (fator 1000 de novo): fica a data mais perto de hoje.
+3. **Divergência pede motivo.** Boleto bancário com valor diferente do
+   **valor em aberto** da conta, vencimento diferente ou banco que nunca
+   pagou este fornecedor: a conferência fica **divergente**. Com um motivo
+   escrito, vira liberada. Boleto de concessionária (água, luz, telefone)
+   não é comparado com nota.
+4. **Favorecido diferente bloqueia.** A pessoa copia o favorecido que o
+   banco mostra antes de confirmar. Nome (sem acento, pontuação, LTDA, ME,
+   EPP) e CNPJ precisam bater com o cadastro do fornecedor. Diferente:
+   **bloqueada** ("NÃO PAGUE"). Nenhum motivo libera.
+5. **Sem fornecedor, boleto e PIX não pagam.** A pessoa edita a conta e
+   escolhe o fornecedor. Concessionária dispensa a comparação e mostra
+   "confira o nome com cuidado". *Decisão da operação, 19/12/2026.*
+6. **PIX usa a chave do cadastro.** A tela mostra a chave PIX do fornecedor
+   e avisa para não usar chave vinda por e-mail, WhatsApp ou boleto.
+7. **Troca de dados bancários avisa.** Mudar banco/conta ou chave PIX do
+   fornecedor gera aviso urgente com quem e quando, sem os dados.
+8. **Avisos.** Urgentes (vão para "Precisa de você", Telegram e balão da
+   Sentinela): vence amanhã, vencida, descasamento, boleto divergente,
+   favorecido diferente, dados bancários trocados. Para saber: órgão
+   atrasado, conta sem data.
+9. **Processo diário das 7h50** (`financeiro.avisos`): vence amanhã;
+   vencidas (repete a cada 3 dias de atraso); órgão que passou da previsão;
+   contas sem data; descasamentos. Rodar de novo no mesmo dia não repete
+   aviso.
+10. **Descasamento também avisa na hora:** ao lançar a nota ou quando a
+    previsão de recebimento muda (Portal, recálculo, data manual).
+11. **Telegram sem dado sensível.** Número com 11 dígitos ou mais vira
+    "[número oculto]" no texto do aviso. O link leva ao financeiro.
+
+**Escolhas técnicas (a confirmar com a operação).**
+
+- Nome cortado pelo banco é aceito se for o começo da razão social com pelo
+  menos **10 letras**.
+- CNPJ com `*` precisa mostrar pelo menos **4 dígitos** e ter o mesmo
+  tamanho.
+- O cadastro do fornecedor guarda banco, agência e conta num campo de texto
+  só; o aviso de troca compara esse campo inteiro.
+- No primeiro dia, o processo das 7h50 cria um aviso "sem data" para cada
+  conta sem vencimento.
+- Ainda não foi testado com um boleto real (o ADR-004 pede): os testes usam
+  boletos montados com o cálculo da Febraban.
 
 ## Regras de negócio confirmadas contra as APIs reais
 
@@ -934,3 +1000,4 @@ acima parecer estranha, a razão costuma estar aqui.
 | 19/11/2026 | **Sino em duas partes e chamar a atenção** (GEN-104): "Precisa de você" (pregoeiro, convocação, desconto, recurso, compra suspensa/revogada/anulada, Sentinela parada) em cima e no número vermelho; o resto em "Para saber", recolhido. Só "Precisa de você" vai para o Telegram, faz o sino tremer, o título da aba piscar e vira balão do Windows (Sentinela 0.2.9). Resultado: um aviso por compra e por dia; resultado antigo na 1ª leitura não avisa; compra "xeretar" que virou dele para de ler os outros itens; fora dos favoritos uma vez por compra. **Por quê:** 7 resultados da Dispensa 12/2026 esconderam as mensagens do pregoeiro (18/11/2026). Decisões da dona, 19/11/2026 |
 | 19/12/2026 | **Financeiro — base** (GEN-109, spec 1 do [PRD do financeiro](specs/financeiro/prd.md)): contas a pagar e a receber, contas bancárias, transferências, parcelas, repetição como evento de calendário e o calendário com saldo previsto. Nada se apaga: cancelar e desfazer pagamento pedem motivo. Regras na seção "Financeiro — base" acima |
 | 19/12/2026 | **Financeiro — licitação** (GEN-110, spec 2): empenho vira conta a receber; entrega com nota de venda vira parcela; notas do fornecedor e CT-e viram contas a pagar; previsão federal com 10 dias úteis + prazo do edital; pagamento do Portal baixa na conta "recebe dos órgãos" (sem ela, "falta confirmar o banco"); saldo a entregar em "Data a confirmar". **Por quê:** a operação respondeu "A" às duas perguntas da spec (banco padrão; saldo fora do previsto). Regras na seção "Financeiro — licitação" acima |
+| 19/12/2026 | **Financeiro — segurança e avisos** (GEN-111, spec 3): boleto e PIX só pagam depois de conferir o favorecido (nome e CNPJ que o banco mostrou) com o cadastro do fornecedor; favorecido diferente bloqueia; valor, vencimento ou banco diferentes pedem motivo; avisos de vencimento, atraso, descasamento e troca de dados bancários, com processo diário às 7h50. **Por quê:** a operação escolheu (1) o campo "Fornecedor" na conta a pagar, obrigatório para pagar por boleto ou PIX, e (2) conferir boleto **e** PIX; transferência, dinheiro e débito pagam como antes. Regras na seção "Financeiro — segurança e avisos" acima |

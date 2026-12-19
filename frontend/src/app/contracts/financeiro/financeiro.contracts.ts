@@ -5,6 +5,56 @@ export type Natureza = 'pagar' | 'receber';
 export type Situacao = 'aberta' | 'vencida' | 'paga_em_parte' | 'paga' | 'cancelada';
 export type Frequencia = 'semanal' | 'mensal' | 'anual';
 export type Escopo = 'esta' | 'proximas' | 'nao_pagas';
+export type FormaPagamento = 'boleto' | 'pix' | 'transferencia' | 'dinheiro' | 'debito' | 'outro';
+
+export const FORMAS_PAGAMENTO: readonly {
+  readonly value: FormaPagamento;
+  readonly label: string;
+}[] = [
+  { value: 'boleto', label: 'Boleto' },
+  { value: 'pix', label: 'PIX' },
+  { value: 'transferencia', label: 'Transferência' },
+  { value: 'dinheiro', label: 'Dinheiro' },
+  { value: 'debito', label: 'Débito automático' },
+  { value: 'outro', label: 'Outro' },
+];
+
+export interface FornecedorDaConta {
+  readonly id: number;
+  readonly nome: string;
+  readonly cnpj: string;
+}
+
+/** `POST boletos/ler/` — o que a linha digitável diz (nada é gravado). */
+export interface BoletoLido {
+  readonly tipo: 'bancario' | 'concessionaria';
+  readonly banco: string;
+  readonly banco_nome: string;
+  readonly valor: string | null;
+  readonly vencimento: string | null;
+}
+
+export type ResultadoConferencia = 'liberada' | 'divergente' | 'bloqueada';
+
+export interface ConferenciaRequest {
+  readonly forma: 'boleto' | 'pix';
+  readonly linha: string;
+  readonly favorecido_nome: string;
+  readonly favorecido_documento: string;
+  readonly motivo: string;
+}
+
+/** `POST contas/<id>/conferencias/` (GEN-111). */
+export interface Conferencia {
+  readonly id: number;
+  readonly resultado: ResultadoConferencia;
+  readonly mensagem: string;
+  readonly divergencias: readonly string[];
+  readonly tipo_boleto: '' | 'bancario' | 'concessionaria';
+  readonly banco: string;
+  readonly valor_lido: string | null;
+  readonly vencimento_lido: string | null;
+}
 
 export interface Pagina<T> {
   readonly count: number;
@@ -60,6 +110,8 @@ export interface Baixa {
   readonly multa: string;
   readonly desconto: string;
   readonly movimento: string;
+  /** Como foi pago (GEN-111); vazio nas antigas e nos recebimentos. */
+  readonly forma: FormaPagamento | '';
   readonly desfeita_em: string | null;
   readonly motivo_desfazer: string;
 }
@@ -87,6 +139,10 @@ export interface Conta {
   readonly observacao: string;
   readonly cancelada_em: string | null;
   readonly motivo_cancelamento: string;
+  /** Quem recebe (GEN-111). Boleto e PIX só pagam com ele. */
+  readonly fornecedor: FornecedorDaConta | null;
+  /** A chave PIX do cadastro do fornecedor, quando houver. */
+  readonly sugestao_pix?: { readonly chave: string; readonly fornecedor: string } | null;
   readonly baixas?: readonly Baixa[];
   readonly anexos?: readonly Anexo[];
 }
@@ -103,6 +159,7 @@ export interface ContaRequest {
     readonly termina_em: string | null;
     readonly ocorrencias: number | null;
   } | null;
+  readonly fornecedor?: number | null;
 }
 
 export interface ContaEdicao {
@@ -111,10 +168,14 @@ export interface ContaEdicao {
   readonly vencimento: string | null;
   readonly observacao: string;
   readonly escopo: Escopo;
+  readonly fornecedor?: number | null;
 }
 
 export interface BaixaRequest {
   readonly conta_bancaria: number | null;
+  readonly forma?: FormaPagamento | '';
+  /** A conferência liberada (boleto e PIX). */
+  readonly conferencia?: number | null;
   readonly data: string;
   readonly valor: string;
   readonly juros: string;

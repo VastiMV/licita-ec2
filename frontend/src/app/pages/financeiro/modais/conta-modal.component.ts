@@ -12,6 +12,7 @@ import {
   paraApi,
 } from '../../../contracts/financeiro/financeiro.contracts';
 import { FinanceiroService } from '../../../services/financeiro/financeiro.service';
+import { FornecedoresService } from '../../../services/fornecedores/fornecedores.service';
 import { ModalShellComponent } from '../../../shared/overlay/modal-shell/modal-shell.component';
 import { ButtonComponent } from '../../../shared/ui/button/button.component';
 import { DatePickerComponent } from '../../../shared/ui/date-picker/date-picker.component';
@@ -83,8 +84,11 @@ export class ContaModalComponent {
   protected readonly escopos = ESCOPOS;
   protected readonly salvando = signal(false);
   protected readonly erro = signal<string | null>(null);
+  /** Só a pagar (GEN-111): boleto e PIX comparam o favorecido com ele. */
+  protected readonly fornecedores = signal<readonly SelectOption[]>([]);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
+    fornecedor: [this.conta?.fornecedor ? String(this.conta.fornecedor.id) : ''],
     descricao: [this.conta?.descricao ?? '', Validators.required],
     valor: [
       this.conta ? Number(this.conta.valor) : (null as number | null),
@@ -106,6 +110,15 @@ export class ContaModalComponent {
   });
   protected readonly forma = computed(() => this.valores().forma);
   protected readonly fim = computed(() => this.valores().fim);
+
+  constructor() {
+    if (this.natureza !== 'pagar') return;
+    inject(FornecedoresService)
+      .opcoes()
+      .subscribe((lista) =>
+        this.fornecedores.set(lista.map((f) => ({ value: String(f.id), label: f.nome }))),
+      );
+  }
 
   protected get titulo(): string {
     const tipo = this.natureza === 'pagar' ? 'conta a pagar' : 'conta a receber';
@@ -131,6 +144,9 @@ export class ContaModalComponent {
           vencimento: v.vencimento || null,
           observacao: v.observacao,
           escopo: v.escopo as Escopo,
+          ...(this.natureza === 'pagar'
+            ? { fornecedor: v.fornecedor ? Number(v.fornecedor) : null }
+            : {}),
         })
       : this.service.lancar({
           natureza: this.natureza,
@@ -138,6 +154,7 @@ export class ContaModalComponent {
           valor: paraApi(v.valor),
           vencimento: v.vencimento || null,
           observacao: v.observacao,
+          fornecedor: v.fornecedor ? Number(v.fornecedor) : null,
           parcelas: v.forma === 'parcelas' ? (v.parcelas ?? 1) : 1,
           repeticao:
             v.forma === 'repete'

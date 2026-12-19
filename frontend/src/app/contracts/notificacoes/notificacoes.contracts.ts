@@ -13,7 +13,16 @@ export type TipoNotificacao =
   /** A própria Sentinela parada ou sem ler (GEN-73, 14/11/2026). */
   | 'sentinela'
   /** Empenho, liquidação ou pagamento do Portal da Transparência (GEN-97, 18/11/2026). */
-  | 'financeiro';
+  | 'financeiro'
+  /** Avisos do financeiro (GEN-111): contas, boleto, favorecido, dados bancários. */
+  | 'fin_vence'
+  | 'fin_vencida'
+  | 'fin_descasa'
+  | 'fin_boleto'
+  | 'fin_favorecido'
+  | 'fin_banco'
+  | 'fin_orgao'
+  | 'fin_sem_data';
 
 export interface Notificacao {
   readonly id: number;

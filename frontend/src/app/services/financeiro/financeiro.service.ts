@@ -4,7 +4,10 @@ import { Observable } from 'rxjs';
 import {
   Anexo,
   BaixaRequest,
+  BoletoLido,
   Calendario,
+  Conferencia,
+  ConferenciaRequest,
   Conta,
   ContaBancaria,
   ContaBancariaRequest,
@@ -85,6 +88,14 @@ export class FinanceiroService {
   }
   linkDoAnexo(id: number): Observable<{ url: string; nome: string }> {
     return this.api.get(F.anexoDownload(id));
+  }
+
+  // Segurança (GEN-111)
+  lerBoleto(linha: string): Observable<BoletoLido> {
+    return this.api.post(F.lerBoleto, { linha });
+  }
+  conferir(id: number, dados: ConferenciaRequest): Observable<Conferencia> {
+    return this.api.post(F.conferencias(id), dados);
   }
 
   // Calendário

@@ -4,6 +4,123 @@
       Em aberto: <strong>{{ reais(conta.em_aberto) }}</strong
       >. Pode pagar só uma parte: o resto continua em aberto.
     </p>
+
+    @if (ePagar) {
+      <app-radio-group label="Como vai pagar? *" [options]="formas" formControlName="forma" />
+
+      @if (forma() === 'boleto') {
+        <div class="caixa">
+          <label class="campo">
+            1. Linha digitável do boleto *
+            <input
+              class="texto"
+              inputmode="numeric"
+              placeholder="Cole aqui os números do boleto"
+              (input)="mudou('linha', $event)"
+            />
+          </label>
+          <app-button variant="ghost" (click)="lerBoleto()">Ler boleto</app-button>
+          @if (leitura(); as b) {
+            <p class="resumo leitura">
+              {{ b.banco_nome }} · {{ b.valor ? reais(b.valor) : 'valor livre' }}
+              @if (b.tipo === 'bancario') {
+                · vence {{ dataBr(b.vencimento) }}
+              }
+            </p>
+            @if (b.tipo === 'concessionaria') {
+              <p class="ajuda">
+                Concessionária (água, luz, telefone): não há fornecedor para comparar. Confira o
+                nome com cuidado na tela do banco.
+              </p>
+            }
+          }
+          <p class="ajuda">O PDF do boleto não prova nada: um vírus pode trocar o código.</p>
+        </div>
+      }
+
+      @if (forma() === 'pix') {
+        <div class="caixa">
+          @if (conta.sugestao_pix; as pix) {
+            <p class="resumo">
+              Chave PIX do cadastro: <strong>{{ pix.chave }}</strong>
+            </p>
+            <p class="ajuda">
+              Use esta chave, não uma que chegou por e-mail, WhatsApp ou no boleto.
+            </p>
+          } @else {
+            <p class="ajuda">O fornecedor não tem chave PIX no cadastro.</p>
+          }
+        </div>
+      }
+
+      @if (semFornecedor()) {
+        <p class="erro">
+          Esta conta não tem fornecedor. Edite a conta e escolha o fornecedor antes de pagar por
+          boleto ou PIX.
+        </p>
+      }
+
+      @if (conferida() && !concessionaria()) {
+        <div class="caixa">
+          <p class="resumo">
+            {{ forma() === 'boleto' ? '2.' : '1.' }} No banco, antes de confirmar, copie o
+            <strong>favorecido</strong> que aparece na tela:
+          </p>
+          <div class="linha">
+            <label class="campo">
+              Nome do favorecido *
+              <input class="texto" (input)="mudou('favorecidoNome', $event)" />
+            </label>
+            <label class="campo">
+              CNPJ do favorecido *
+              <input
+                class="texto"
+                placeholder="Pode ter * onde o banco esconde"
+                (input)="mudou('favorecidoDocumento', $event)"
+              />
+            </label>
+          </div>
+          @if (conta.fornecedor; as f) {
+            <p class="ajuda">Precisa ser: {{ f.nome }}</p>
+          }
+        </div>
+      }
+
+      @if (conferida()) {
+        @if (conferencia(); as c) {
+          @switch (c.resultado) {
+            @case ('liberada') {
+              <p class="conferencia ok" role="status">✔ {{ c.mensagem }}</p>
+            }
+            @case ('bloqueada') {
+              <p class="conferencia bloqueada" role="alert">
+                <strong>NÃO PAGUE.</strong> {{ c.mensagem }}
+              </p>
+            }
+            @case ('divergente') {
+              <div class="conferencia divergente" role="alert">
+                <p>{{ c.mensagem }}</p>
+                <ul>
+                  @for (d of c.divergencias; track d) {
+                    <li>{{ d }}</li>
+                  }
+                </ul>
+                <label class="campo">
+                  Motivo para seguir *
+                  <textarea (input)="mudouMotivo($event)"></textarea>
+                </label>
+                <app-button variant="ghost" (click)="conferir()">Seguir com o motivo</app-button>
+              </div>
+            }
+          }
+        } @else {
+          <app-button [disabled]="conferindo() || semFornecedor()" (click)="conferir()">{{
+            conferindo() ? 'Conferindo…' : 'Conferir'
+          }}</app-button>
+        }
+      }
+    }
+
     @if (bancos().length === 0) {
       <p class="erro">Cadastre uma conta bancária antes (Financeiro › Contas bancárias).</p>
     }
@@ -38,7 +155,7 @@
   <app-button modalFooter variant="ghost" [disabled]="salvando()" (click)="fechar()"
     >Cancelar</app-button
   >
-  <app-button modalFooter [disabled]="salvando()" (click)="salvar()">{{
+  <app-button modalFooter [disabled]="salvando() || !podePagar()" (click)="salvar()">{{
     salvando() ? 'Salvando…' : verbo
   }}</app-button>
 </app-modal-shell>

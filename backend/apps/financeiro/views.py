@@ -32,8 +32,20 @@ from apps.armazenamento.servico import armazenamento_do_tenant
 from apps.documentos.upload import ErroUpload, validar
 from apps.tenants.atual import tenant_atual
 
-from . import servicos
-from .models import ZERO, AnexoConta, Baixa, Conta, ContaBancaria, Evento, RegraRepeticao, Transferencia
+from . import seguranca, servicos
+from .boleto import BoletoInvalido
+from .boleto import ler as ler_boleto
+from .models import (
+    ZERO,
+    AnexoConta,
+    Baixa,
+    ConferenciaPagamento,
+    Conta,
+    ContaBancaria,
+    Evento,
+    RegraRepeticao,
+    Transferencia,
+)
 from .servicos import ErroFinanceiro
 
 
@@ -201,9 +213,16 @@ def _baixa_json(b: Baixa) -> dict:
         "multa": str(b.multa),
         "desconto": str(b.desconto),
         "movimento": str(b.movimento),
+        "forma": b.forma,
         "desfeita_em": b.desfeita_em,
         "motivo_desfazer": b.motivo_desfazer,
     }
+
+
+def _fornecedor_json(fornecedor) -> dict | None:
+    if fornecedor is None:
+        return None
+    return {"id": fornecedor.pk, "nome": fornecedor.nome, "cnpj": fornecedor.cnpj}
 
 
 def _conta_json(conta: Conta, completo: bool = False) -> dict:
@@ -226,6 +245,8 @@ def _conta_json(conta: Conta, completo: bool = False) -> dict:
         "observacao": conta.observacao,
         "cancelada_em": conta.cancelada_em,
         "motivo_cancelamento": conta.motivo_cancelamento,
+        "fornecedor": _fornecedor_json(seguranca.fornecedor_da_conta(conta)),
+        "sugestao_pix": seguranca.sugestao_pix(conta),
     }
     if completo:
         dados["baixas"] = [_baixa_json(b) for b in conta.baixas.select_related("conta_bancaria").order_by("data", "pk")]
@@ -247,6 +268,7 @@ class ContaEntrada(serializers.Serializer):
     parcelas = serializers.IntegerField(required=False, default=1, min_value=1, max_value=120)
     observacao = serializers.CharField(required=False, allow_blank=True, default="")
     repeticao = RepeticaoEntrada(required=False, allow_null=True, default=None)
+    fornecedor = serializers.IntegerField(required=False, allow_null=True, default=None)
 
 
 class ContaEdicao(serializers.Serializer):
@@ -254,6 +276,7 @@ class ContaEdicao(serializers.Serializer):
     valor = Dinheiro(required=False)
     vencimento = serializers.DateField(required=False, allow_null=True)
     observacao = serializers.CharField(required=False, allow_blank=True)
+    fornecedor = serializers.IntegerField(required=False, allow_null=True)
     escopo = serializers.ChoiceField(
         choices=[servicos.Escopo.ESTA, servicos.Escopo.PROXIMAS, servicos.Escopo.NAO_PAGAS],
         required=False, default=servicos.Escopo.ESTA,
@@ -261,7 +284,7 @@ class ContaEdicao(serializers.Serializer):
 
 
 def _contas(request: Request):
-    return Conta.objects.do_tenant(tenant_atual(request)).select_related("regra")
+    return Conta.objects.do_tenant(tenant_atual(request)).select_related("regra", "fornecedor", "nota__fornecedor")
 
 
 def _filtrar(request: Request, contas):
@@ -295,6 +318,7 @@ class ContasView(APIView):
     def post(self, request: Request) -> Response:
         dados = _dados(ContaEntrada, request)
         repeticao = dados.pop("repeticao")
+        dados["fornecedor"] = _fornecedor(dados["fornecedor"])
         try:
             contas = servicos.lancar_conta(
                 tenant_atual(request), request.user,
@@ -312,6 +336,8 @@ class ContaView(APIView):
     def put(self, request: Request, pk: int) -> Response:
         conta = get_object_or_404(_contas(request), pk=pk)
         dados = _dados(ContaEdicao, request)
+        if "fornecedor" in dados:
+            dados["fornecedor"] = _fornecedor(dados["fornecedor"])
         try:
             alteradas = servicos.editar_conta(conta, request.user, **dados)
         except ErroFinanceiro as erro:
@@ -322,6 +348,8 @@ class ContaView(APIView):
 
 class BaixaEntrada(serializers.Serializer):
     conta_bancaria = serializers.IntegerField(required=False, allow_null=True, default=None)
+    forma = serializers.ChoiceField(choices=Baixa.Forma.choices, required=False, allow_blank=True, default="")
+    conferencia = serializers.IntegerField(required=False, allow_null=True, default=None)
     data = serializers.DateField()
     valor = Dinheiro()
     juros = Dinheiro(required=False, default=ZERO)
@@ -335,6 +363,11 @@ class BaixasView(APIView):
         dados = _dados(BaixaEntrada, request)
         id_banco = dados.pop("conta_bancaria")
         conta_bancaria = get_object_or_404(_contas_bancarias(request), pk=id_banco) if id_banco else None
+        id_conferencia = dados.pop("conferencia")
+        dados["conferencia"] = (
+            get_object_or_404(ConferenciaPagamento.objects.do_tenant(tenant_atual(request)), pk=id_conferencia)
+            if id_conferencia else None
+        )
         try:
             servicos.baixar(conta, request.user, conta_bancaria=conta_bancaria, **dados)
         except ErroFinanceiro as erro:
@@ -462,3 +495,62 @@ class CalendarioView(APIView):
         except ValueError:
             return Response({"detail": "Use mes=AAAA-MM."}, status=400)
         return Response(servicos.calendario(tenant_atual(request), ano, mes, hoje))
+
+
+# ---------- Segurança (GEN-111) ----------
+
+
+def _fornecedor(pk: int | None):
+    from apps.fornecedores.models import Fornecedor
+
+    return get_object_or_404(Fornecedor, pk=pk) if pk else None
+
+
+def _boleto_json(b) -> dict:
+    return {"tipo": b.tipo, "banco": b.banco, "banco_nome": b.banco_nome,
+            "valor": str(b.valor) if b.valor is not None else None,
+            "vencimento": str(b.vencimento) if b.vencimento else None}
+
+
+class LerBoletoView(APIView):
+    """`POST boletos/ler/` `{linha}` — só lê; nada é gravado."""
+
+    def post(self, request: Request) -> Response:
+        try:
+            return Response(_boleto_json(ler_boleto(request.data.get("linha", ""), servicos.hoje())))
+        except BoletoInvalido as erro:
+            return _erro(erro)
+
+
+class ConferenciaEntrada(serializers.Serializer):
+    forma = serializers.ChoiceField(choices=["boleto", "pix"])
+    linha = serializers.CharField(required=False, allow_blank=True, default="", max_length=80)
+    favorecido_nome = serializers.CharField(required=False, allow_blank=True, default="", max_length=255)
+    favorecido_documento = serializers.CharField(required=False, allow_blank=True, default="", max_length=30)
+    motivo = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+MENSAGEM_DO_RESULTADO = {
+    "liberada": "Conferido. Pode pagar.",
+    "divergente": "O boleto tem diferenças. Para seguir, escreva o motivo.",
+    "bloqueada": "O banco vai pagar para OUTRA empresa: não pague. Fale com o fornecedor por um telefone conhecido.",
+}
+
+
+class ConferenciasView(APIView):
+    """`POST contas/<id>/conferencias/` — registra a conferência do boleto ou
+    PIX. Responde 201 com o resultado (liberada, divergente ou bloqueada)."""
+
+    def post(self, request: Request, pk: int) -> Response:
+        conta = get_object_or_404(_contas(request), pk=pk)
+        try:
+            c = seguranca.conferir(conta, request.user, **_dados(ConferenciaEntrada, request))
+        except ErroFinanceiro as erro:
+            return _erro(erro)
+        return Response({
+            "id": c.pk, "resultado": c.resultado, "mensagem": MENSAGEM_DO_RESULTADO[c.resultado],
+            "divergencias": c.divergencias, "tipo_boleto": c.tipo_boleto,
+            "banco": c.banco, "valor_lido": str(c.valor_lido) if c.valor_lido is not None else None,
+            "vencimento_lido": str(c.vencimento_lido) if c.vencimento_lido else None,
+        }, status=201)
+

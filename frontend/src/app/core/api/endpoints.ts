@@ -121,6 +121,9 @@ export const ENDPOINTS = {
     anexoDownload: (id: number) => `financeiro/anexos/${id}/download/`,
     desfazerBaixa: (id: number) => `financeiro/baixas/${id}/desfazer/`,
     calendario: 'financeiro/calendario/',
+    // Segurança (GEN-111): ler o boleto e conferir antes de pagar.
+    lerBoleto: 'financeiro/boletos/ler/',
+    conferencias: (id: number) => `financeiro/contas/${id}/conferencias/`,
     // O financeiro da licitação (GEN-110).
     licitacao: (id: number) => `financeiro/licitacoes/${id}/`,
     entregas: (empenho: number) => `financeiro/empenhos/${empenho}/entregas/`,
