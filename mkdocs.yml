@@ -66,6 +66,16 @@ nav:
   - Arquitetura: ARQUITETURA.md
   - Financeiro:
       - PRD: specs/financeiro/prd.md
+      - Decisões (ADRs): specs/financeiro/adr/README.md
+      - ADR-001: specs/financeiro/adr/adr-001-modulo-financeiro.md
+      - ADR-002: specs/financeiro/adr/adr-002-conta-a-receber-por-empenho.md
+      - ADR-003: specs/financeiro/adr/adr-003-entrada-de-notas-fiscais.md
+      - ADR-004: specs/financeiro/adr/adr-004-leitura-do-boleto.md
+      - ADR-005: specs/financeiro/adr/adr-005-dias-uteis-e-feriados.md
+      - ADR-006: specs/financeiro/adr/adr-006-conciliacao-ofx.md
+      - ADR-007: specs/financeiro/adr/adr-007-torre-le-o-financeiro.md
+      - ADR-008: specs/financeiro/adr/adr-008-contas-que-se-repetem.md
+      - ADR-009: specs/financeiro/adr/adr-009-api-do-banco.md
   - Tarefas:
       - Índice: Tarefas/README.md
       - Próximo build: Tarefas/proximo-build.md
