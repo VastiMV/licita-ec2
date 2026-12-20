@@ -13,9 +13,11 @@ import {
   TipoNota,
 } from '../../../contracts/financeiro/licitacao.contracts';
 import { LucroLicitacao } from '../../../contracts/financeiro/gestao.contracts';
+import { DocumentoFinanceiro } from '../../../contracts/licitacoes/documento-financeiro.contracts';
 import { FinanceiroService } from '../../../services/financeiro/financeiro.service';
 import { GestaoFinanceiroService } from '../../../services/financeiro/gestao-financeiro.service';
 import { LicitacaoFinanceiroService } from '../../../services/financeiro/licitacao-financeiro.service';
+import { DocumentosFinanceirosService } from '../../../services/licitacoes/documentos-financeiros.service';
 import { ModalService } from '../../../shared/overlay/modal.service';
 import { ButtonComponent } from '../../../shared/ui/button/button.component';
 import { IconComponent } from '../../../shared/ui/icon/icon.component';
@@ -23,6 +25,7 @@ import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { mensagemDeErro } from '../modais/conta-modal.component';
 import { BancoEscolhaDados, BancoEscolhaModalComponent } from './banco-escolha-modal.component';
 import { DataModalComponent, DataModalDados, DataModalResultado } from './data-modal.component';
+import { DocumentoModalComponent, DocumentoModalDados } from './documento-modal.component';
 import { EntregaModalComponent, EntregaModalDados } from './entrega-modal.component';
 import {
   EntregueModalComponent,
@@ -52,6 +55,7 @@ export class LicitacaoFinanceiroPage implements OnInit {
   private readonly service = inject(LicitacaoFinanceiroService);
   private readonly financeiro = inject(FinanceiroService);
   private readonly gestao = inject(GestaoFinanceiroService);
+  private readonly documentosService = inject(DocumentosFinanceirosService);
   private readonly modal = inject(ModalService);
   private readonly toast = inject(ToastService);
 
@@ -63,6 +67,9 @@ export class LicitacaoFinanceiroPage implements OnInit {
   protected readonly salvandoPrazo = signal(false);
   /** Lucro real × Cotador (GEN-112). */
   protected readonly lucro = signal<LucroLicitacao | null>(null);
+  /** Todos os documentos financeiros da licitação (GEN-98): os do Portal,
+   * do PNCP e os lançados à mão. */
+  protected readonly documentos = signal<readonly DocumentoFinanceiro[] | null>(null);
 
   /** O formulário do prazo, solto do `dados` até salvar. */
   protected prazoDias: number | null = null;
@@ -195,6 +202,28 @@ export class LicitacaoFinanceiroPage implements OnInit {
     this.executar(this.service.ligar(doc.id, entrega), 'Documento ligado à entrega.');
   }
 
+  protected lancarDocumento(): void {
+    this.modal
+      .abrir<boolean, DocumentoModalDados>(DocumentoModalComponent, { salva: this.numero() })
+      .subscribe((ok) => ok && this.depois('Documento lançado.'));
+  }
+
+  /** Só o lançado à mão sai; o que veio de um sistema voltaria na próxima
+   * sincronia (o backend recusa). */
+  protected apagarDocumento(doc: DocumentoFinanceiro): void {
+    this.modal
+      .confirmar({
+        titulo: 'Apagar documento',
+        mensagem: `Apagar ${doc.tipo_rotulo} ${doc.numero || 'sem número'}?`,
+        confirmarLabel: 'Apagar',
+        variantConfirmar: 'danger',
+      })
+      .subscribe((ok) => {
+        if (!ok) return;
+        this.executar(this.documentosService.apagar(doc.id), 'Documento apagado.');
+      });
+  }
+
   protected rotuloDoc(doc: DocPortal): string {
     const tipo = doc.tipo === 'pagamento' ? 'Pagamento' : 'Liquidação';
     return `${tipo} ${doc.numero} · ${dataBr(doc.data)} · ${reais(doc.valor)}`;
@@ -232,6 +261,10 @@ export class LicitacaoFinanceiroPage implements OnInit {
     this.gestao.lucro(this.numero()).subscribe({
       next: (l) => this.lucro.set(l),
       error: () => this.lucro.set(null),
+    });
+    this.documentosService.daLicitacao(this.numero()).subscribe({
+      next: (docs) => this.documentos.set(docs),
+      error: () => this.documentos.set(null),
     });
   }
 }

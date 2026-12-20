@@ -11,7 +11,10 @@ import { LucroLicitacao } from '../../../contracts/financeiro/gestao.contracts';
 import { FinanceiroService } from '../../../services/financeiro/financeiro.service';
 import { GestaoFinanceiroService } from '../../../services/financeiro/gestao-financeiro.service';
 import { LicitacaoFinanceiroService } from '../../../services/financeiro/licitacao-financeiro.service';
+import { DocumentoFinanceiro } from '../../../contracts/licitacoes/documento-financeiro.contracts';
+import { DocumentosFinanceirosService } from '../../../services/licitacoes/documentos-financeiros.service';
 import { ModalService } from '../../../shared/overlay/modal.service';
+import { DocumentoModalComponent } from './documento-modal.component';
 import { NotaModalComponent } from './nota-modal.component';
 import { LicitacaoFinanceiroPage } from './licitacao.page';
 
@@ -119,6 +122,33 @@ const LUCRO: LucroLicitacao = {
   itens: [],
 };
 
+const DOC_PORTAL: DocumentoFinanceiro = {
+  id: 70,
+  tipo: 'empenho',
+  tipo_rotulo: 'Empenho',
+  numero: '2026NE000632',
+  data: '2026-11-10',
+  valor: '1500.00',
+  vigente_ate: null,
+  item_numero: '49',
+  fonte: 'transparencia',
+  fonte_rotulo: 'Portal da Transparência',
+  orgao_pagador: 'DEPARTAMENTO X (UG 170485) · Fundo Y',
+  criado_em: '2026-11-10T10:00:00Z',
+};
+
+const DOC_MANUAL: DocumentoFinanceiro = {
+  ...DOC_PORTAL,
+  id: 71,
+  tipo: 'contrato',
+  tipo_rotulo: 'Contrato',
+  numero: '12/2026',
+  item_numero: null,
+  fonte: 'manual',
+  fonte_rotulo: 'Manual',
+  orgao_pagador: null,
+};
+
 describe('LicitacaoFinanceiroPage', () => {
   afterEach(() => TestBed.resetTestingModule());
 
@@ -129,7 +159,11 @@ describe('LicitacaoFinanceiroPage', () => {
       salvarPrazo: vi.fn(() => of(DADOS)),
       ligar: vi.fn(() => of(ENTREGA)),
     };
-    const modal = { abrir: vi.fn(() => of(false)) };
+    const modal = { abrir: vi.fn(() => of(false)), confirmar: vi.fn(() => of(true)) };
+    const documentos = {
+      daLicitacao: vi.fn(() => of([DOC_PORTAL, DOC_MANUAL])),
+      apagar: vi.fn(() => of(undefined)),
+    };
     TestBed.configureTestingModule({
       imports: [LicitacaoFinanceiroPage],
       providers: [
@@ -142,11 +176,19 @@ describe('LicitacaoFinanceiroPage', () => {
         { provide: FinanceiroService, useValue: { contasBancarias: vi.fn(() => of([])) } },
         { provide: ModalService, useValue: modal },
         { provide: GestaoFinanceiroService, useValue: gestao },
+        { provide: DocumentosFinanceirosService, useValue: documentos },
       ],
     });
     const fixture = TestBed.createComponent(LicitacaoFinanceiroPage);
     fixture.detectChanges();
-    return { fixture, service, modal, gestao, el: fixture.nativeElement as HTMLElement };
+    return {
+      fixture,
+      service,
+      modal,
+      gestao,
+      documentos,
+      el: fixture.nativeElement as HTMLElement,
+    };
   }
 
   it('carrega pela rota e mostra o andamento', () => {
@@ -219,5 +261,34 @@ describe('LicitacaoFinanceiroPage', () => {
     const { el } = montar({ ...LUCRO, parcial: true });
     expect(el.querySelector('.lucro .selo.parcial')?.textContent).toContain('Parcial');
     expect(el.querySelector('.lucro')?.textContent).toContain('o real vai mudar');
+  });
+
+  it('GEN-98: mostra os documentos com o órgão pagador', () => {
+    const { el, documentos } = montar();
+    expect(documentos.daLicitacao).toHaveBeenCalledWith(12);
+    const linhas = [...el.querySelectorAll('.documentos tbody tr')];
+    expect(linhas.length).toBe(2);
+    expect(linhas[0].textContent).toContain('2026NE000632');
+    expect(linhas[0].textContent).toContain('DEPARTAMENTO X (UG 170485) · Fundo Y');
+    expect(linhas[0].textContent).toContain(reais('1500.00'));
+    expect(linhas[1].textContent).toContain('Todos');
+  });
+
+  it('GEN-98: só o lançado à mão tem "Apagar", e pede confirmação', () => {
+    const { el, documentos, modal } = montar();
+    const linhas = [...el.querySelectorAll('.documentos tbody tr')];
+    expect(linhas[0].textContent).not.toContain('Apagar');
+    (linhas[1].querySelector('app-button button') as HTMLButtonElement).click();
+    expect(modal.confirmar).toHaveBeenCalled();
+    expect(documentos.apagar).toHaveBeenCalledWith(71);
+  });
+
+  it('GEN-98: "Lançar documento" abre o formulário da licitação', () => {
+    const { el, modal } = montar();
+    const botao = [...el.querySelectorAll('.documentos app-button button')].find((b) =>
+      b.textContent?.includes('Lançar documento'),
+    ) as HTMLButtonElement;
+    botao.click();
+    expect(modal.abrir).toHaveBeenCalledWith(DocumentoModalComponent, { salva: 12 });
   });
 });

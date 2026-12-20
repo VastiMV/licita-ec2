@@ -14,6 +14,7 @@ from .views import (
     EncerradasView,
     EntregasView,
     EntregaView,
+    LicitacoesParaLigarView,
     LigarDocumentoView,
     OportunidadeSalvaEventosView,
     OportunidadeSalvaView,
@@ -68,6 +69,11 @@ urlpatterns = [
         "documentos-financeiros/sem-licitacao/",
         DocumentosSemLicitacaoView.as_view(),
         name="licitacoes-documentos-sem-licitacao",
+    ),
+    path(
+        "documentos-financeiros/licitacoes/",
+        LicitacoesParaLigarView.as_view(),
+        name="licitacoes-documentos-licitacoes-para-ligar",
     ),
     path(
         "documentos-financeiros/<int:pk>/ligar/",

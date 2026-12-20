@@ -1,0 +1,77 @@
+<div class="pagina-topo">
+  <div>
+    <h1>Documentos sem licitação</h1>
+    <p class="muted">
+      Empenho, liquidação e pagamento que o Portal da Transparência trouxe e o Licita não conseguiu
+      ligar sozinho. Escolha a licitação e ligue. Empenho com valor vira conta a receber.
+    </p>
+  </div>
+</div>
+
+@if (erro()) {
+  <p class="erro">Não foi possível carregar os documentos sem licitação.</p>
+}
+
+@if (destaqueJaLigado()) {
+  <p class="aviso info">O documento do aviso já foi ligado a uma licitação.</p>
+}
+
+@if (documentos(); as docs) {
+  @for (doc of docs; track doc.id) {
+    <article
+      class="bloco documento"
+      [id]="'documento-' + doc.id"
+      [class.destaque]="doc.id === destaque()"
+    >
+      <h2>{{ doc.tipo_rotulo }} {{ doc.numero || 'sem número' }}</h2>
+      <dl>
+        <div>
+          <dt>Data</dt>
+          <dd>{{ doc.data ? dataBr(doc.data) : '—' }}</dd>
+        </div>
+        <div>
+          <dt>Valor</dt>
+          <dd>{{ doc.valor === null ? '—' : reais(doc.valor) }}</dd>
+        </div>
+        <div>
+          <dt>Órgão pagador</dt>
+          <dd>{{ doc.orgao_pagador ?? '—' }}</dd>
+        </div>
+        <div>
+          <dt>Processo</dt>
+          <dd>{{ doc.processo || '—' }}</dd>
+        </div>
+        @if (doc.observacao) {
+          <div class="largo">
+            <dt>Observação</dt>
+            <dd>{{ doc.observacao }}</dd>
+          </div>
+        }
+      </dl>
+      <div class="ligar">
+        <app-select
+          label="Licitação"
+          placeholder="Escolha a licitação"
+          [options]="opcoesDeLicitacao(doc)"
+          [ngModel]="escolha(doc).licitacao"
+          (ngModelChange)="escolherLicitacao(doc, $event)"
+        />
+        <app-select
+          label="Item (opcional)"
+          placeholder="Todos os itens"
+          [options]="opcoesDeItem(doc)"
+          [ngModel]="escolha(doc).item"
+          (ngModelChange)="escolherItem(doc, $event)"
+        />
+        <app-button [disabled]="ligando() === doc.id" (click)="ligar(doc)">Ligar</app-button>
+      </div>
+    </article>
+  } @empty {
+    <p class="muted vazio">Nenhum documento sem licitação. Tudo ligado.</p>
+  }
+  @if (!licitacoes().length && docs.length) {
+    <p class="muted">
+      Nenhuma licitação com item participado para ligar. Ver a <a routerLink="/torre">Torre</a>.
+    </p>
+  }
+}

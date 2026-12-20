@@ -149,3 +149,32 @@ class PrecisaDeVoceTests(TestCase):
                 avisar("mensagem", "Pregoeiro", chave="m1")
 
         delay.assert_called_once_with(Notificacao.objects.get(chave="m1").pk)
+
+
+class DocumentoDoAvisoTests(TestCase):
+    """GEN-98 (20/12/2026): o aviso "sem licitação" abre a lista já no
+    documento. O sino recebe o id do documento, lido da chave do aviso."""
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+
+        from apps.accounts.models import User
+
+        self.cliente = APIClient()
+        self.cliente.force_authenticate(User.objects.create_user(email="d@x.com", password="x"))
+
+    def test_aviso_do_financeiro_traz_o_documento(self):
+        Notificacao.objects.create(tipo="financeiro", titulo="Empenho sem licitação", chave="financeiro:42:sem_licitacao")
+        Notificacao.objects.create(tipo="financeiro", titulo="Empenho", chave="financeiro:7:ligado")
+
+        avisos = self.cliente.get("/api/notificacoes/").json()["para_saber"]
+
+        self.assertEqual(sorted(a["documento_id"] for a in avisos), [7, 42])
+
+    def test_outros_avisos_vem_sem_documento(self):
+        Notificacao.objects.create(tipo="data", titulo="Data", chave="data:1:2")
+        Notificacao.objects.create(tipo="financeiro", titulo="Estranho", chave="financeiro:x")
+
+        avisos = self.cliente.get("/api/notificacoes/").json()["para_saber"]
+
+        self.assertEqual([a["documento_id"] for a in avisos], [None, None])

@@ -138,8 +138,8 @@ export class TopoStatusComponent {
   }
 
   /** Abre o que o aviso diz: resultado e relatório abrem o relatório da
-   * licitação; os do financeiro, o financeiro; o resto, a Torre. E marca
-   * como lido. */
+   * licitação; os do financeiro, o financeiro; documento sem licitação, a
+   * lista para ligar; o resto, a Torre. E marca como lido. */
   protected abrirAviso(aviso: Notificacao): void {
     this.aberto.set(null);
     if (!aviso.lida) {
@@ -165,6 +165,14 @@ export class TopoStatusComponent {
           ? ['/financeiro/licitacoes', aviso.oportunidade_id]
           : ['/financeiro/calendario'],
       );
+      return;
+    }
+    // Documento do Portal sem licitação (GEN-98): a lista para ligar à mão,
+    // já no documento.
+    if (aviso.tipo === 'financeiro' && !aviso.oportunidade_id) {
+      void this.router.navigate(['/financeiro/sem-licitacao'], {
+        queryParams: aviso.documento_id ? { documento: aviso.documento_id } : {},
+      });
       return;
     }
     void this.router.navigate(['/torre']);

@@ -53,6 +53,13 @@ export const ENDPOINTS = {
     relatorioMensal: 'licitacoes/relatorios/mensal/',
     /** O mercado de cada item em que ele participou. */
     relatorioMercado: 'licitacoes/relatorios/mercado/',
+    /** Documentos financeiros (GEN-98): os da licitação, os sem licitação
+     * e a ligação à mão. */
+    documentosFinanceiros: (id: number) => `licitacoes/salvas/${id}/documentos-financeiros/`,
+    documentoFinanceiro: (id: number) => `licitacoes/documentos-financeiros/${id}/`,
+    documentosSemLicitacao: 'licitacoes/documentos-financeiros/sem-licitacao/',
+    documentosLicitacoes: 'licitacoes/documentos-financeiros/licitacoes/',
+    ligarDocumento: (id: number) => `licitacoes/documentos-financeiros/${id}/ligar/`,
   },
   /** Fabricante › Marca › Modelo e a tabela de preços (`apps/produtos`). */
   produtos: {

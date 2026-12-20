@@ -425,9 +425,25 @@ alternativo por preferência pessoal:
 
 ### CI
 
-Pipeline bloqueia merge se os testes não passarem — a definir plataforma
-(GitHub Actions é o candidato natural dado o remoto já ser GitHub) quando o
-harness de código for gerado.
+GitHub Actions, workflow **Testes** (`.github/workflows/testes.yml`). Roda em
+todo PR para o `main`, em todo push no `main` e sob pedido:
+
+| Parte | O que roda |
+|---|---|
+| backend | Postgres 16 de serviço (banco descartável), `makemigrations --check` (falha se faltar migração) e `manage.py test` |
+| frontend | `npm ci`, `ng test --watch=false` e `ng build` |
+
+Só lê o código: não publica imagem, não faz deploy, não usa segredo.
+
+**Mudança em 20/12/2026 (GEN-58).** Antes, este texto dizia que o pipeline
+bloqueava o merge, mas não havia workflow de testes: eles só rodavam na
+máquina de quem programa e no build da imagem, depois do merge. Por isso os
+7 testes do Radar (GEN-114) quebraram sem ninguém ver.
+
+**A confirmar:** o workflow **avisa** (fica vermelho no PR). Para **bloquear**
+o merge, a dona do repositório precisa ligar a regra do `main` no GitHub
+(Settings → Branches → exigir os checks `backend` e `frontend`). Até isso ser
+ligado, um PR vermelho ainda pode ser mesclado.
 
 ## O que falta definir (bloqueado em decisão externa, não técnica)
 
@@ -467,6 +483,7 @@ Encrypt; faz o papel do Ingress: `/api` → backend, `/documentacao` → `docs`
 | **Teste: ligar** | gera as imagens `teste` da branch escolhida e sobe `deploy/ec2/docker-compose.teste.yml` — outro banco, outras senhas, `teste.<domínio>` |
 | **Teste: desligar** | para o teste (opção de apagar o banco do teste) |
 | **Documentação: gerar imagem** | compila o site (`mkdocs build --strict`) e envia a imagem `licita-ec2-docs`; roda sozinho quando `docs/` muda no `main`. **Não publica**: vai para o ar no próximo Deploy EC2 |
+| **Testes** | roda os testes do backend e do frontend; sozinho em todo PR e push no `main` (ver "CI") |
 
 Segredos do GitHub: `EC2_HOST` (o IP) e `EC2_SSH_KEY` (a chave `.pem`). As
 senhas do sistema ficam só no servidor, em `/opt/licita/.env` (produção) e

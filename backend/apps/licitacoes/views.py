@@ -593,8 +593,52 @@ class DocumentosSemLicitacaoView(APIView):
     sincronia trouxe e não conseguiu ligar a uma licitação sozinha."""
 
     def get(self, request: Request) -> Response:
-        soltos = DocumentoFinanceiro.objects.filter(oportunidade__isnull=True).order_by("-data", "-id")
-        return Response(DocumentoFinanceiroSerializer(soltos, many=True).data)
+        soltos = list(DocumentoFinanceiro.objects.filter(oportunidade__isnull=True).order_by("-data", "-id"))
+        lista = DocumentoFinanceiroSerializer(soltos, many=True).data
+        # GEN-98 (20/12/2026): o que ajuda a achar a licitação à mão — o
+        # processo, a observação e a UG que empenhou (compara com a UASG).
+        for doc, dados in zip(soltos, lista):
+            dados["processo"] = doc.dados.get("numero_processo") or ""
+            dados["observacao"] = doc.dados.get("observacao") or ""
+            dados["codigo_ug"] = str(doc.dados.get("codigo_ug") or "")
+        return Response(lista)
+
+
+class LicitacoesParaLigarView(APIView):
+    """`GET /api/licitacoes/documentos-financeiros/licitacoes/` — as
+    licitações a que um documento solto pode ser ligado (GEN-98): as ativas
+    em que a empresa participou de algum item. As ganhas vêm primeiro."""
+
+    def get(self, request: Request) -> Response:
+        from .torre import rotulo_da_compra
+
+        salvas = (
+            OportunidadeSalva.objects.ativas()
+            .filter(itens_participados__isnull=False)
+            .distinct()
+            .prefetch_related("itens_participados")
+        )
+        lista = []
+        for salva in salvas:
+            itens = sorted(salva.itens_participados.all(), key=lambda i: _ordem_do_item(i.numero_item))
+            lista.append(
+                {
+                    "id": salva.pk,
+                    "rotulo": rotulo_da_compra(salva),
+                    "orgao": salva.orgao_nome,
+                    "uasg": salva.uasg,
+                    "ganhou": any(i.vencedor_e_a_empresa for i in itens),
+                    "itens": [{"numero": i.numero_item, "ganhou": bool(i.vencedor_e_a_empresa)} for i in itens],
+                }
+            )
+        lista.sort(key=lambda x: (not x["ganhou"], x["rotulo"]))
+        return Response(lista)
+
+
+def _ordem_do_item(numero: str) -> tuple:
+    """"2" antes de "10"; número que não é número vai para o fim."""
+
+    return (0, int(numero), "") if numero.isdigit() else (1, 0, numero)
 
 
 class LigarDocumentoView(APIView):

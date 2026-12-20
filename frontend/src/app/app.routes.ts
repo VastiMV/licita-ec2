@@ -185,6 +185,14 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./pages/financeiro/categorias/categorias.page').then((m) => m.CategoriasPage),
           },
+          // Documentos do Portal que não ligaram a uma licitação (GEN-98).
+          {
+            path: 'sem-licitacao',
+            loadComponent: () =>
+              import('./pages/financeiro/sem-licitacao/sem-licitacao.page').then(
+                (m) => m.SemLicitacaoPage,
+              ),
+          },
           // O financeiro de uma licitação (GEN-110): empenhos, entregas e notas.
           {
             path: 'licitacoes/:id',

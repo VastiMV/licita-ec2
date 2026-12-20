@@ -31,6 +31,8 @@ export interface Notificacao {
   readonly titulo: string;
   readonly texto: string;
   readonly oportunidade_id: number | null;
+  /** O documento financeiro do aviso (tipo `financeiro`, GEN-98). */
+  readonly documento_id?: number | null;
   readonly criada_em: string;
   readonly lida: boolean;
 }

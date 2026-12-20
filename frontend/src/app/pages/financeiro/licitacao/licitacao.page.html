@@ -242,4 +242,55 @@
       Ainda não há empenho com valor nesta licitação. Ele chega sozinho do Portal da Transparência.
     </p>
   }
+
+  <section class="bloco documentos" aria-labelledby="titulo-documentos">
+    <div class="documentos-topo">
+      <h2 id="titulo-documentos">Documentos</h2>
+      <app-button variant="ghost" (click)="lancarDocumento()">Lançar documento</app-button>
+    </div>
+    @if (documentos(); as docs) {
+      @if (docs.length) {
+        <table>
+          <caption class="muted">
+            Contrato, ata, empenho, OF, liquidação e pagamento. Os do Portal e do PNCP chegam
+            sozinhos; os outros, lance à mão.
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Tipo</th>
+              <th scope="col">Número</th>
+              <th scope="col">Data</th>
+              <th scope="col">Valor</th>
+              <th scope="col">Item</th>
+              <th scope="col">Fonte</th>
+              <th scope="col">Órgão pagador</th>
+              <th scope="col"><span class="sr-only">Ações</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (doc of docs; track doc.id) {
+              <tr>
+                <td>{{ doc.tipo_rotulo }}</td>
+                <td>{{ doc.numero || '—' }}</td>
+                <td>{{ doc.data ? dataBr(doc.data) : '—' }}</td>
+                <td>{{ doc.valor === null ? '—' : reais(doc.valor) }}</td>
+                <td>{{ doc.item_numero ?? 'Todos' }}</td>
+                <td>{{ doc.fonte_rotulo }}</td>
+                <td>{{ doc.orgao_pagador ?? '—' }}</td>
+                <td>
+                  @if (doc.fonte === 'manual') {
+                    <app-button variant="ghost" (click)="apagarDocumento(doc)">Apagar</app-button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <p class="muted">Nenhum documento ainda.</p>
+      }
+    } @else {
+      <p class="muted">Não foi possível carregar os documentos.</p>
+    }
+  </section>
 }

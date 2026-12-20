@@ -70,7 +70,11 @@ class FakePncp:
         pass
 
 
-def salva(seq: str, descricao: str, dias_atras: int = 1, cnpj="22222222000122", **campos) -> OportunidadeSalva:
+def salva(seq: str, descricao: str, dias_atras: int = 1, cnpj="22222222000122", hoje: dt.date = HOJE,
+          **campos) -> OportunidadeSalva:
+    """`hoje` é a data de referência da rodada. Testes que passam pela API
+    (que usa a data real) passam `timezone.localdate()`: senão a salva fica
+    fora dos 30 dias da base quando a data real se afasta de `HOJE` (GEN-114)."""
     s = OportunidadeSalva.objects.create(
         cnpj_orgao=cnpj,
         ano_compra="2026",
@@ -79,7 +83,7 @@ def salva(seq: str, descricao: str, dias_atras: int = 1, cnpj="22222222000122", 
         itens=[{"descricao_resumida": descricao}],
         **campos,
     )
-    quando = timezone.make_aware(dt.datetime.combine(HOJE - dt.timedelta(days=dias_atras), dt.time(10)))
+    quando = timezone.make_aware(dt.datetime.combine(hoje - dt.timedelta(days=dias_atras), dt.time(10)))
     OportunidadeSalva.objects.filter(pk=s.pk).update(criada_em=quando)
     return s
 
@@ -174,8 +178,8 @@ class RadarApiTests(APITestCase):
     def setUp(self):
         cache.clear()
         self.client.force_authenticate(User.objects.create_user(email="op@empresa.com", password="x"))
-        salva("1", "Ração para aves", dias_atras=1)
         hoje = timezone.localdate()
+        salva("1", "Ração para aves", dias_atras=1, hoje=hoje)
         rodar(hoje, FakePncp({"racao": [
             edital("10", publicada=hoje.isoformat(), prazo=(hoje + dt.timedelta(days=10)).isoformat()),
             edital("11", uf="MG", publicada=hoje.isoformat(), prazo=(hoje + dt.timedelta(days=10)).isoformat()),
@@ -241,7 +245,7 @@ class ComandoRadarTests(APITestCase):
         from django.core.management import call_command
 
         cache.clear()
-        salva("1", "Ração para aves")
+        salva("1", "Ração para aves", hoje=timezone.localdate())
         pncp = FakePncp({"racao": [edital("10", publicada=timezone.localdate().isoformat(),
                                           prazo=(timezone.localdate() + dt.timedelta(days=9)).isoformat())]})
         saida = StringIO()
@@ -354,8 +358,8 @@ class SoComItemQueCasaTests(APITestCase):
     def test_sem_itens_fica_pendente_e_nao_aparece(self):
         from .radar import visiveis
 
-        salva("1", "Ração para aves")
         hoje = timezone.localdate()
+        salva("1", "Ração para aves", hoje=hoje)
         fora = FakePncp({"racao": [edital("10", publicada=hoje.isoformat(), prazo=(hoje + dt.timedelta(days=9)).isoformat())]})
 
         def falha(**_):
@@ -378,8 +382,8 @@ class RemoverDoRadarTests(APITestCase):
     def setUp(self):
         cache.clear()
         self.client.force_authenticate(User.objects.create_user(email="op2@empresa.com", password="x"))
-        salva("1", "Ração para aves", dias_atras=1)
         self.hoje = timezone.localdate()
+        salva("1", "Ração para aves", dias_atras=1, hoje=self.hoje)
         self.pncp = FakePncp({"racao": [edital("10", publicada=self.hoje.isoformat(),
                                                prazo=(self.hoje + dt.timedelta(days=10)).isoformat())]})
         rodar(self.hoje, self.pncp)

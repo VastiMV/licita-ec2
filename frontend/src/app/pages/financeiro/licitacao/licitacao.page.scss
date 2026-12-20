@@ -1,3 +1,5 @@
+@use 'mixins' as *;
+
 h2 {
   margin: 0 0 var(--space-2);
   font-size: var(--font-size-lg);
@@ -234,5 +236,44 @@ select {
 
   .negativo {
     color: var(--color-danger);
+  }
+}
+
+// Documentos financeiros da licitação (GEN-98).
+.documentos {
+  .documentos-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  caption {
+    caption-side: bottom;
+    text-align: left;
+    padding-top: var(--space-2);
+    font-size: var(--font-size-sm);
+  }
+
+  th,
+  td {
+    padding: var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  td:nth-child(4) {
+    text-align: right;
+  }
+
+  .sr-only {
+    @include visually-hidden;
   }
 }
