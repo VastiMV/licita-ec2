@@ -469,8 +469,9 @@ Implementado em 19/12/2026, a partir de
 padrão: contas a pagar e a receber, contas bancárias e o calendário. As
 partes de licitação (empenho, nota, Portal) estão na seção seguinte
 (GEN-110); segurança e avisos, logo depois (GEN-111); categorias, centros
-de custo, fornecedor e lucro em "Financeiro — gestão" (GEN-112); relatórios
-vêm na spec 5.
+de custo, fornecedor e lucro em "Financeiro — gestão" (GEN-112);
+conciliação, resultado do mês e planilha do contador em "Financeiro —
+relatórios" (GEN-113).
 
 | Entidade | O que é |
 |---|---|
@@ -705,6 +706,67 @@ pagar a cada fornecedor e quanto cada licitação deu de lucro.
 - O retido do pagamento do Portal é preenchido sozinho (nota − pago).
 - Faixas de vencimento do fornecedor: 7 e 30 dias.
 - Plano de contas com um nível só (grupo → categoria).
+
+### Financeiro — relatórios (`apps/financeiro`, GEN-113)
+
+Implementado em 20/12/2026, a partir de
+[`specs/financeiro-relatorios`](specs/financeiro-relatorios/spec.md). Bate o
+extrato do banco com o Licita, mostra o resultado real do mês e gera a
+planilha para o contador.
+
+| Entidade | O que é |
+|---|---|
+| `ContaBancaria.numero_conta` | só os dígitos do número da conta, como no extrato OFX. Identifica o arquivo. Não se repete na mesma empresa |
+| `ImportacaoOfx` | um extrato importado: conta, arquivo, período, saldo que o banco informou (e a data), quantos movimentos novos e repetidos, quem e quando |
+| `MovimentoBanco` | uma linha do extrato: data, valor (positivo entrou, negativo saiu), descrição, código único do OFX (`fitid`), a baixa **ou** a transferência casada, se foi sozinho, quem e quando |
+
+**Regras.**
+
+1. **Importar não duplica.** O movimento é identificado pelo código único
+   do OFX. Importar o mesmo arquivo de novo só conta os repetidos.
+2. **Conta não cadastrada é recusada.** O número da conta do arquivo tem de
+   estar em "Contas bancárias". A mensagem diz qual número faltou.
+3. **Casa sozinho** quando há **uma só** baixa (ou transferência) da mesma
+   conta bancária, no mesmo sentido, com o mesmo valor movimentado (com
+   juros, multa e desconto) e data com até 2 dias de diferença. Se outro
+   movimento pendente também serve, a equipe escolhe.
+4. **Mais de uma possível: a equipe escolhe.** Na escolha manual vale
+   qualquer baixa da mesma conta, sentido e valor; a data pode ser outra.
+5. **Conta em aberto vira sugestão de baixa.** Mesmo valor em aberto e
+   vencimento até 2 dias: um clique dá baixa com a data e o valor do banco e
+   já concilia. Nunca dá baixa sozinho. *Decisão da operação, 19/12/2026.*
+6. **Sem nada no Licita: criar a conta** a partir do movimento (descrição,
+   categoria, centro). Ela nasce paga (ou recebida) e conciliada.
+7. **Desfazer** pede motivo e fica no histórico. O pagamento continua.
+8. **Diferença de saldo** = saldo do banco no último extrato − saldo do
+   Licita na mesma data.
+9. **Resultado do mês** por grupo e categoria do plano de contas, em duas
+   chaves:
+   - **Caixa:** data de cada baixa, com juros, multa e desconto.
+   - **Competência:** emissão da nota (a do fornecedor ou do frete na conta
+     a pagar; a nota de venda na conta a receber); sem nota, o vencimento.
+     Conta sem data fica de fora e é contada à parte.
+   - Transferência e conta cancelada ficam de fora.
+10. **Planilha para o contador:** Excel, uma aba por mês (até 36 meses),
+    colunas data, descrição, categoria, centro de custo, fornecedor ou
+    órgão, número da nota, valor (negativo = saída), situação, conta
+    bancária, data do pagamento. Mês vazio sai com o cabeçalho. **Segue a
+    chave escolhida na tela.** *Decisão da operação, 19/12/2026.*
+
+**Escolhas técnicas (a confirmar com a operação).**
+
+- Transferência entre contas também casa com o extrato (nas duas contas).
+- Na sugestão de baixa, o vencimento usa a mesma janela de 2 dias.
+- A baixa feita pela conciliação não passa pela conferência de boleto e PIX
+  (GEN-111): o dinheiro já saiu; a conferência protege antes de pagar.
+- O número da conta é comparado só pelos dígitos e inteiro (sem cortar
+  agência ou dígito).
+- Data sem hora no OFX vale o próprio dia; com hora e fuso, o dia em
+  Brasília.
+- Na competência, a conta entra pelo valor da conta (sem juros); na caixa,
+  pelo que se moveu no banco.
+- Arquivo até 5 MB. O OFX não é guardado: só os movimentos lidos.
+- **Ainda sem teste com um OFX real** do banco da Inside (o ADR-006 pede).
 
 ## Regras de negócio confirmadas contra as APIs reais
 
@@ -1066,3 +1128,4 @@ acima parecer estranha, a razão costuma estar aqui.
 | 19/12/2026 | **Financeiro — licitação** (GEN-110, spec 2): empenho vira conta a receber; entrega com nota de venda vira parcela; notas do fornecedor e CT-e viram contas a pagar; previsão federal com 10 dias úteis + prazo do edital; pagamento do Portal baixa na conta "recebe dos órgãos" (sem ela, "falta confirmar o banco"); saldo a entregar em "Data a confirmar". **Por quê:** a operação respondeu "A" às duas perguntas da spec (banco padrão; saldo fora do previsto). Regras na seção "Financeiro — licitação" acima |
 | 19/12/2026 | **Financeiro — segurança e avisos** (GEN-111, spec 3): boleto e PIX só pagam depois de conferir o favorecido (nome e CNPJ que o banco mostrou) com o cadastro do fornecedor; favorecido diferente bloqueia; valor, vencimento ou banco diferentes pedem motivo; avisos de vencimento, atraso, descasamento e troca de dados bancários, com processo diário às 7h50. **Por quê:** a operação escolheu (1) o campo "Fornecedor" na conta a pagar, obrigatório para pagar por boleto ou PIX, e (2) conferir boleto **e** PIX; transferência, dinheiro e débito pagam como antes. Regras na seção "Financeiro — segurança e avisos" acima |
 | 19/12/2026 | **Financeiro — gestão** (GEN-112, spec 4): categoria obrigatória em toda conta (plano de contas configurável), centro de custo por licitação ou "Geral", valor retido, financeiro do fornecedor e lucro previsto × real por licitação. **Por quê:** a operação escolheu (1) que o valor retido pelo órgão **fica em aberto** até alguém dar baixa ou cancelar, com aviso de retenção indevida no sino, e (2) **tributos pela quantidade de cada item** entregue; entregas antigas usam o % médio da cotação. Regras na seção "Financeiro — gestão" acima |
+| 20/12/2026 | **Financeiro — relatórios** (GEN-113, spec 5): conciliação pelo extrato OFX, resultado do mês em caixa e competência e planilha para o contador. **Por quê:** a operação escolheu (1) a biblioteca **ofxtools** (manutenção ativa; licença GPL-3.0), (2) que conta **em aberto** com o mesmo valor apareça como **sugestão de baixa** com um clique, nunca baixada sozinha, e (3) que a planilha **siga a chave da tela** (caixa ou competência). Regras na seção "Financeiro — relatórios" acima |
