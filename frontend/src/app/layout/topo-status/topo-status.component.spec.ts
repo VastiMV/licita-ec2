@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { EstadoSentinelaResponse } from '../../contracts/sentinela/sentinela.contracts';
@@ -208,6 +208,40 @@ describe('TopoStatusComponent', () => {
     expect(modal.abrir).toHaveBeenCalledWith(expect.anything(), {
       id: 17,
       titulo: AVISOS.para_saber[0].titulo,
+    });
+  });
+
+  it('aviso "sem licitação" abre a lista já no documento (GEN-98)', async () => {
+    avisos.listar.mockReturnValue(
+      of({
+        ...AVISOS,
+        para_saber: [
+          {
+            id: 9,
+            tipo: 'financeiro',
+            nivel: 'aviso',
+            titulo: 'Empenho sem licitação · 2026NE000632',
+            texto: 'Ligue à mão.',
+            oportunidade_id: null,
+            documento_id: 42,
+            criada_em: '2026-12-20T10:00:00Z',
+            lida: false,
+          },
+        ],
+      }),
+    );
+    const router = TestBed.inject(Router);
+    const navegar = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(TopoStatusComponent);
+    fixture.detectChanges();
+    el = fixture.nativeElement as HTMLElement;
+    await avisosChegarem();
+    clicar('.sino');
+    clicar('.parte.para-saber .link');
+    (el.querySelectorAll('.aviso')[1] as HTMLButtonElement).click();
+
+    expect(navegar).toHaveBeenCalledWith(['/financeiro/sem-licitacao'], {
+      queryParams: { documento: 42 },
     });
   });
 

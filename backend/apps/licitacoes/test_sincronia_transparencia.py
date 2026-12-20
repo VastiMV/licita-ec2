@@ -280,6 +280,43 @@ class DocumentosSemLicitacaoTests(APITestCase):
 
         self.assertEqual(doc["orgao_pagador"], "DEPARTAMENTO DE SAUDE (UG 170485) · Fundo Constitucional")
 
+    def test_traz_o_que_ajuda_a_achar_a_licitacao(self):
+        """GEN-98 (20/12/2026): processo, observação e UG para ligar à mão."""
+
+        self.solto.dados = {"numero_processo": "00054-00061297/2026-38", "observacao": "Pregão 56/2026", "codigo_ug": 170485}
+        self.solto.save()
+
+        doc = self.client.get("/api/licitacoes/documentos-financeiros/sem-licitacao/").data[0]
+
+        self.assertEqual(
+            (doc["processo"], doc["observacao"], doc["codigo_ug"]),
+            ("00054-00061297/2026-38", "Pregão 56/2026", "170485"),
+        )
+
+    def test_licitacoes_para_ligar_so_as_com_item_e_as_ganhas_primeiro(self):
+        perdida = OportunidadeSalva.objects.create(
+            cnpj_orgao="2", ano_compra="2026", sequencial_compra="2", orgao_nome="Órgão B", uasg="170485"
+        )
+        ItemParticipado.objects.create(oportunidade=perdida, numero_item="10", vencedor_e_a_empresa=False)
+        ItemParticipado.objects.create(oportunidade=perdida, numero_item="2", vencedor_e_a_empresa=False)
+        OportunidadeSalva.objects.create(cnpj_orgao="3", ano_compra="2026", sequencial_compra="3")  # sem item
+
+        lista = self.client.get("/api/licitacoes/documentos-financeiros/licitacoes/").data
+
+        self.assertEqual([x["id"] for x in lista], [self.salva.pk, perdida.pk])
+        self.assertTrue(lista[0]["ganhou"])
+        self.assertEqual(lista[0]["itens"], [{"numero": "49", "ganhou": True}])
+        self.assertEqual([i["numero"] for i in lista[1]["itens"]], ["2", "10"])
+        self.assertEqual((lista[1]["uasg"], lista[1]["orgao"]), ("170485", "Órgão B"))
+
+    def test_licitacao_removida_nao_aparece_para_ligar(self):
+        from django.utils import timezone
+
+        self.salva.removida_em = timezone.now()
+        self.salva.save()
+
+        self.assertEqual(self.client.get("/api/licitacoes/documentos-financeiros/licitacoes/").data, [])
+
     def test_lancado_a_mao_nao_tem_orgao_pagador(self):
         self.solto.dados = {}
         self.solto.save()

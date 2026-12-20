@@ -101,6 +101,7 @@ describe('SidebarComponent', () => {
       'Contas a receber',
       'Contas bancárias',
       'Conciliação',
+      'Sem licitação',
       'Categorias e centros',
       'Empresas',
       'Fornecedores',
@@ -145,7 +146,7 @@ describe('SidebarComponent', () => {
 
     // 26 + os 4 do Financeiro (GEN-109) + Categorias e centros (GEN-112)
     // + Conciliação e Resultado do mês (GEN-113).
-    expect(itens().length).toBe(33);
+    expect(itens().length).toBe(34);
   });
 
   it('Configurações só aparece para administrador', () => {

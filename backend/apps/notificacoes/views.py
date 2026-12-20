@@ -15,6 +15,18 @@ from .models import PRECISA_DE_VOCE, Leitura, Notificacao
 QUANTAS = 40
 
 
+def _documento_id(n) -> int | None:
+    """O documento financeiro do aviso (GEN-98): a chave é
+    `financeiro:<id>:ligado` ou `financeiro:<id>:sem_licitacao` (ver
+    `licitacoes/sincronia_transparencia._avisar`). O sino usa para abrir a
+    lista dos sem licitação já no documento."""
+
+    partes = n.chave.split(":")
+    if n.tipo == "financeiro" and len(partes) == 3 and partes[1].isdigit():
+        return int(partes[1])
+    return None
+
+
 def _item(n) -> dict:
     return {
         "id": n.pk,
@@ -23,6 +35,7 @@ def _item(n) -> dict:
         "titulo": n.titulo,
         "texto": n.texto,
         "oportunidade_id": n.oportunidade_id,
+        "documento_id": _documento_id(n),
         "criada_em": n.criada_em,
         "lida": n.lida,
     }

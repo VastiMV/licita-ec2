@@ -366,7 +366,8 @@ Todas em `/api/licitacoes/`, exigem login.
 | `GET/POST salvas/<id>/documentos-financeiros/` | lista / lança à mão (contrato, OF, empenho de estado ou prefeitura…) |
 | `GET/POST salvas/<id>/entregas/` | lista / lança entrega |
 | `DELETE documentos-financeiros/<id>/`, `DELETE entregas/<id>/` | apaga — **só o que é manual**; o que veio de sincronia não se apaga |
-| `GET documentos-financeiros/sem-licitacao/` | o que o Portal trouxe e não deu para ligar (cada documento traz `orgao_pagador`) |
+| `GET documentos-financeiros/sem-licitacao/` | o que o Portal trouxe e não deu para ligar (cada documento traz `orgao_pagador`; desde o GEN-98, também `processo`, `observacao` e `codigo_ug`) |
+| `GET documentos-financeiros/licitacoes/` | as licitações a que um documento solto pode ser ligado: as ativas com item participado, as ganhas primeiro, com a UASG e os itens (GEN-98) |
 | `POST documentos-financeiros/<id>/ligar/` | liga a uma licitação (e item, opcional) |
 | `GET encerradas/`, `GET descartadas/` | as listas de saída, com filtros |
 | `GET/POST salvas/<id>/descartar/` | a lixeira: a pergunta (preço lançado) / descartar |
@@ -470,9 +471,25 @@ A Sentinela (0.2.4) e os avisos no Telegram **já existem** (ver
    Transparência **já avisam** no sino (GEN-97, 18/11/2026). Desde o GEN-104
    (19/11/2026) ficam em "Para saber" e **não vão ao Telegram**; voltar a
    mandar ao Telegram é o GEN-105 (a decidir).
-3. **Telas de lançamento manual** — a API existe (contrato, OF, entrega,
-   ligar documento "sem licitação"); falta o formulário na tela. Inclui
-   mostrar o **órgão pagador** de cada documento (**GEN-98**).
+3. ~~Telas dos documentos financeiros~~ — **feito em 20/12/2026 (GEN-98)**.
+   Decisão da operação: os documentos aparecem em **dois lugares**:
+   - **Financeiro da licitação** (`/financeiro/licitacoes/<id>`), bloco
+     **Documentos**: todos os documentos (tipo, número, data, valor, item,
+     fonte e **órgão pagador**), o botão **Lançar documento** e **Apagar**
+     só no que é manual.
+   - Tela **Sem licitação** (`/financeiro/sem-licitacao`, menu Financeiro):
+     cada documento solto com processo, observação e órgão pagador; escolhe
+     a licitação (as da **mesma UG** que a UASG vêm primeiro, marcadas) e o
+     item, e liga. Empenho com valor ligado vira conta a receber (sinal do
+     GEN-110).
+   - O aviso "sem licitação" do sino **abre essa tela já no documento**
+     (`?documento=<id>`; o sino recebe `documento_id`, lido da chave do
+     aviso). Se alguém já ligou, a tela diz isso.
+
+   Por quê: o empenho da PMDF 56/2026 ficou "sem licitação" e ninguém viu,
+   porque não havia tela (GEN-97). **Fica de fora:** a tela de lançar
+   **entrega** da Torre (`salvas/<id>/entregas/`) segue só na API; a entrega
+   do financeiro é a do GEN-110.
 4. **Prazo de validade da proposta** (Lei 14.133, art. 90, §3º) e lembrete
    de cobrança por dias parados.
 5. **Contratos pelo PNCP**, quando o módulo estabilizar e houver um contrato

@@ -1,0 +1,58 @@
+// Documentos sem licitação (GEN-98).
+.documento {
+  margin-bottom: var(--space-4);
+
+  &.destaque {
+    outline: 2px solid var(--color-blue);
+    outline-offset: 2px;
+  }
+
+  h2 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--font-size-lg);
+  }
+
+  dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin: 0 0 var(--space-3);
+  }
+
+  dt {
+    font-size: var(--font-size-sm);
+    color: var(--color-muted);
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  .largo {
+    flex-basis: 100%;
+  }
+
+  .ligar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+  }
+}
+
+.vazio {
+  margin-top: var(--space-5);
+}
+
+.bloco {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface, #fff);
+}
+
+.aviso {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-blue-soft);
+}
