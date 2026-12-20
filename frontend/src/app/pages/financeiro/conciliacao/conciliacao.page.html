@@ -1,0 +1,178 @@
+<div class="pagina-topo">
+  <div>
+    <h1>Conciliação bancária</h1>
+    <p class="muted">
+      Importe o extrato do banco em <strong>OFX</strong>. O Licita casa sozinho o que bate (mesmo
+      valor e data com até 2 dias). O resto fica abaixo para você decidir.
+    </p>
+  </div>
+  <div class="acoes">
+    <label class="botao-arquivo" [class.desligado]="importando()">
+      <app-icon name="arrow-up" />
+      {{ importando() ? 'Importando…' : 'Importar extrato (OFX)' }}
+      <input
+        type="file"
+        accept=".ofx,.OFX"
+        [disabled]="importando()"
+        (change)="importar($event)"
+        aria-label="Importar extrato OFX"
+      />
+    </label>
+  </div>
+</div>
+
+@if (semNumero().length) {
+  <p class="aviso">
+    {{ semNumero().length }} conta(s) bancária(s) sem número: {{ nomesSemNumero() }}. Preencha em
+    <a routerLink="/financeiro/contas-bancarias">Contas bancárias</a>, igual ao extrato, para o
+    Licita reconhecer o arquivo.
+  </p>
+}
+
+@if (bancos().length) {
+  <div class="filtros">
+    <label>
+      Conta bancária
+      <select (change)="escolherBanco($any($event.target).value)" aria-label="Conta bancária">
+        @for (b of bancos(); track b.id) {
+          <option [value]="b.id" [selected]="b.id === banco()">{{ b.nome }}</option>
+        }
+      </select>
+    </label>
+  </div>
+}
+
+@if (tela(); as t) {
+  <ul class="resumo" aria-label="Resumo da conciliação">
+    <li>
+      <span>Conciliados</span>
+      <strong>{{ t.resumo.conciliados }}</strong>
+    </li>
+    <li [class.atencao]="t.resumo.pendentes > 0">
+      <span>Pendentes</span>
+      <strong>{{ t.resumo.pendentes }}</strong>
+    </li>
+    <li>
+      <span>Saldo no banco</span>
+      <strong>{{ t.resumo.saldo_banco === null ? '—' : reais(t.resumo.saldo_banco) }}</strong>
+      @if (t.resumo.data_saldo) {
+        <small>em {{ dataBr(t.resumo.data_saldo) }}</small>
+      }
+    </li>
+    <li>
+      <span>Saldo no Licita</span>
+      <strong>{{ reais(t.resumo.saldo_licita) }}</strong>
+      @if (t.resumo.data_saldo) {
+        <small>na mesma data</small>
+      }
+    </li>
+    <li class="diferenca" [class.bate]="diferenca() === 0" [class.atencao]="!!diferenca()">
+      <span>Diferença</span>
+      @if (diferenca() === null) {
+        <strong>—</strong>
+        <small>importe um extrato</small>
+      } @else if (diferenca() === 0) {
+        <strong>Bate</strong>
+      } @else {
+        <strong>{{ reais(t.resumo.diferenca) }}</strong>
+        <small>banco − Licita</small>
+      }
+    </li>
+  </ul>
+
+  <section aria-labelledby="titulo-pendentes">
+    <h2 id="titulo-pendentes">Pendentes</h2>
+    <ul class="movimentos">
+      @for (m of t.pendentes; track m.id) {
+        <li class="movimento" [attr.data-movimento]="m.id">
+          <div class="linha">
+            <span class="data">{{ dataBr(m.data) }}</span>
+            <span class="descricao">{{ m.descricao || 'Sem descrição' }}</span>
+            <strong [class.entrada]="entrada(m)" [class.saida]="!entrada(m)">
+              {{ entrada(m) ? '+' : '−' }} {{ reais(absoluto(m.valor)) }}
+            </strong>
+          </div>
+          <div class="opcoes">
+            @if (m.opcoes; as o) {
+              @if (o.baixas.length > 1 || o.transferencias.length + o.baixas.length > 1) {
+                <p class="ajuda">Mais de uma possível: escolha qual é.</p>
+              }
+              @for (b of o.baixas; track b.id) {
+                <app-button
+                  variant="ghost"
+                  [disabled]="ocupado() === m.id"
+                  (click)="casarBaixa(m, b)"
+                >
+                  Casar com "{{ b.descricao }}" · {{ dataBr(b.data) }}
+                </app-button>
+              }
+              @for (tr of o.transferencias; track tr.id) {
+                <app-button
+                  variant="ghost"
+                  [disabled]="ocupado() === m.id"
+                  (click)="casarTransferencia(m, tr)"
+                >
+                  Casar com a transferência {{ tr.origem }} → {{ tr.destino }} ·
+                  {{ dataBr(tr.data) }}
+                </app-button>
+              }
+              @for (c of o.contas_em_aberto; track c.id) {
+                <app-button
+                  variant="ghost"
+                  [disabled]="ocupado() === m.id"
+                  (click)="darBaixa(m, c)"
+                >
+                  Dar baixa em "{{ c.descricao }}" (vence {{ dataBr(c.vencimento) }})
+                </app-button>
+              }
+            }
+            <app-button variant="ghost" [disabled]="ocupado() === m.id" (click)="criarConta(m)">
+              <app-icon name="plus" /> Criar conta
+            </app-button>
+          </div>
+        </li>
+      } @empty {
+        <li class="vazio">Nada pendente. Tudo o que veio do banco está conciliado.</li>
+      }
+    </ul>
+  </section>
+
+  <section aria-labelledby="titulo-conciliados">
+    <details>
+      <summary>
+        <h2 id="titulo-conciliados">Conciliados ({{ t.resumo.conciliados }})</h2>
+      </summary>
+      <ul class="movimentos">
+        @for (m of t.conciliados; track m.id) {
+          <li class="movimento conciliado">
+            <div class="linha">
+              <span class="data">{{ dataBr(m.data) }}</span>
+              <span class="descricao">
+                {{ m.descricao || 'Sem descrição' }}
+                <small class="muted">
+                  →
+                  @if (m.baixa; as b) {
+                    {{ b.descricao }}
+                  } @else if (m.transferencia; as tr) {
+                    transferência {{ tr.origem }} → {{ tr.destino }}
+                  }
+                  · {{ m.automatico ? 'sozinho' : m.casado_por }}
+                </small>
+              </span>
+              <strong [class.entrada]="entrada(m)" [class.saida]="!entrada(m)">
+                {{ entrada(m) ? '+' : '−' }} {{ reais(absoluto(m.valor)) }}
+              </strong>
+              <app-button variant="ghost" [disabled]="ocupado() === m.id" (click)="desfazer(m)">
+                Desfazer
+              </app-button>
+            </div>
+          </li>
+        } @empty {
+          <li class="vazio">Nenhum movimento conciliado ainda.</li>
+        }
+      </ul>
+    </details>
+  </section>
+} @else if (!bancos().length) {
+  <p class="muted">Cadastre uma conta bancária em Contas bancárias para começar.</p>
+}

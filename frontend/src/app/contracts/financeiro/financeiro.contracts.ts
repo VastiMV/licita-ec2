@@ -73,6 +73,8 @@ export interface ContaBancaria {
   readonly tem_movimento: boolean;
   /** O pagamento dos órgãos (Portal) baixa nesta conta (GEN-110). Só uma. */
   readonly recebe_dos_orgaos: boolean;
+  /** Só os dígitos, como no extrato OFX (GEN-113). Vazio = ainda sem número. */
+  readonly numero_conta: string;
 }
 
 export interface ContaBancariaRequest {
@@ -80,6 +82,7 @@ export interface ContaBancariaRequest {
   readonly saldo_inicial: string;
   readonly data_saldo_inicial: string;
   readonly recebe_dos_orgaos?: boolean;
+  readonly numero_conta?: string;
 }
 
 export interface Transferencia {

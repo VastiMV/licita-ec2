@@ -102,13 +102,31 @@ def tem_movimento(conta_bancaria: ContaBancaria) -> bool:
         conta_bancaria.baixas.exists()
         or conta_bancaria.transferencias_entrada.exists()
         or conta_bancaria.transferencias_saida.exists()
+        or conta_bancaria.importacoes_ofx.exists()
     )
 
 
-def criar_conta_bancaria(tenant, usuario, *, nome: str, saldo_inicial: Decimal, data_saldo_inicial: dt.date):
+def _numero_conta(tenant, numero: str | None, *, exceto=None) -> str:
+    """Só os dígitos (GEN-113). Dois cadastros com o mesmo número deixariam o
+    extrato sem dono."""
+
+    numero = "".join(ch for ch in (numero or "") if ch.isdigit())
+    if numero:
+        repetida = ContaBancaria.objects.filter(tenant=tenant, numero_conta=numero)
+        if exceto is not None:
+            repetida = repetida.exclude(pk=exceto.pk)
+        if repetida.exists():
+            raise ErroFinanceiro("Já existe outra conta bancária com este número.")
+    return numero
+
+
+def criar_conta_bancaria(tenant, usuario, *, nome: str, saldo_inicial: Decimal, data_saldo_inicial: dt.date,
+                         numero_conta: str = ""):
+    numero_conta = _numero_conta(tenant, numero_conta)
     with transaction.atomic():
         conta = ContaBancaria.objects.create(
-            tenant=tenant, nome=nome, saldo_inicial=saldo_inicial, data_saldo_inicial=data_saldo_inicial
+            tenant=tenant, nome=nome, saldo_inicial=saldo_inicial, data_saldo_inicial=data_saldo_inicial,
+            numero_conta=numero_conta,
         )
         registrar(tenant, Evento.Acao.CRIOU_CONTA_BANCARIA, usuario, conta_bancaria=conta,
                   dados={"nome": nome, "saldo_inicial": str(saldo_inicial)})
@@ -116,6 +134,8 @@ def criar_conta_bancaria(tenant, usuario, *, nome: str, saldo_inicial: Decimal, 
 
 
 def editar_conta_bancaria(conta: ContaBancaria, usuario, **campos) -> ContaBancaria:
+    if "numero_conta" in campos:
+        campos["numero_conta"] = _numero_conta(conta.tenant, campos["numero_conta"], exceto=conta)
     antes = {k: str(getattr(conta, k)) for k in campos}
     if tem_movimento(conta) and ({"saldo_inicial", "data_saldo_inicial"} & campos.keys()):
         mudou = any(str(campos[k]) != antes[k] for k in ("saldo_inicial", "data_saldo_inicial") if k in campos)

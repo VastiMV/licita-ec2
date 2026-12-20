@@ -95,10 +95,12 @@ describe('SidebarComponent', () => {
       'Descartadas',
       'Propostas (PDF)',
       'Mês a mês',
+      'Resultado do mês',
       'Calendário',
       'Contas a pagar',
       'Contas a receber',
       'Contas bancárias',
+      'Conciliação',
       'Categorias e centros',
       'Empresas',
       'Fornecedores',
@@ -141,8 +143,9 @@ describe('SidebarComponent', () => {
     fixture = TestBed.createComponent(SidebarComponent);
     fixture.detectChanges();
 
-    // 26 + os 4 do Financeiro (GEN-109) + Categorias e centros (GEN-112).
-    expect(itens().length).toBe(31);
+    // 26 + os 4 do Financeiro (GEN-109) + Categorias e centros (GEN-112)
+    // + Conciliação e Resultado do mês (GEN-113).
+    expect(itens().length).toBe(33);
   });
 
   it('Configurações só aparece para administrador', () => {

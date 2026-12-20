@@ -142,6 +142,18 @@ export const ENDPOINTS = {
     moverCentro: (id: number) => `financeiro/centros-custo/${id}/mover/`,
     fornecedor: (id: number) => `financeiro/fornecedores/${id}/`,
     lucro: (licitacao: number) => `financeiro/licitacoes/${licitacao}/lucro/`,
+    // Os relatórios (GEN-113).
+    importarOfx: 'financeiro/conciliacao/importar/',
+    conciliacao: (contaBancaria: number) => `financeiro/conciliacao/${contaBancaria}/`,
+    casar: (movimento: number) => `financeiro/conciliacao/movimentos/${movimento}/casar/`,
+    baixarMovimento: (movimento: number) =>
+      `financeiro/conciliacao/movimentos/${movimento}/baixar/`,
+    criarDoMovimento: (movimento: number) =>
+      `financeiro/conciliacao/movimentos/${movimento}/criar-conta/`,
+    desfazerConciliacao: (movimento: number) =>
+      `financeiro/conciliacao/movimentos/${movimento}/desfazer/`,
+    resultado: 'financeiro/resultado/',
+    exportar: 'financeiro/exportar/',
   },
   fornecedores: {
     lista: 'fornecedores/',

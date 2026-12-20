@@ -61,6 +61,10 @@ class ContaBancaria(models.Model):
         default=False,
         help_text="O pagamento que o Portal da Transparência mostra é baixado nesta conta (GEN-110).",
     )
+    numero_conta = models.CharField(
+        "número da conta", max_length=40, blank=True,
+        help_text="Só os dígitos, como aparece no extrato OFX (GEN-113). Identifica o arquivo do banco.",
+    )
     criada_em = models.DateTimeField("criada em", auto_now_add=True)
 
     objects = TenantQuerySet.as_manager()
@@ -69,6 +73,11 @@ class ContaBancaria(models.Model):
         verbose_name = "conta bancária"
         verbose_name_plural = "contas bancárias"
         ordering = ["-ativa", "nome"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "numero_conta"], condition=~Q(numero_conta=""), name="conta_bancaria_numero_unico"
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.nome
@@ -285,6 +294,9 @@ class Evento(models.Model):
         CONFERIU = "conferiu", "Conferiu o boleto ou PIX"
         BLOQUEOU = "bloqueou", "Bloqueou: favorecido diferente"
         CLASSIFICOU = "classificou", "Mudou a categoria ou o centro de custo"
+        IMPORTOU_OFX = "importou_ofx", "Importou o extrato do banco"
+        CONCILIOU = "conciliou", "Conciliou com o extrato"
+        DESFEZ_CONCILIACAO = "desfez_conciliacao", "Desfez a conciliação"
 
     tenant = tenant_campo("eventos_financeiro")
     conta = models.ForeignKey(Conta, related_name="eventos", null=True, blank=True, on_delete=models.PROTECT)
@@ -575,3 +587,74 @@ def _preencher_classificacao(obj) -> None:
             obj.categoria = categoria_do_papel(obj.tenant, papel)
         if obj.centro_custo_id is None:
             obj.centro_custo = centro_geral(obj.tenant)
+
+
+# ---------------------------------------------------------------------------
+# Financeiro — relatórios (GEN-113, docs/specs/financeiro-relatorios)
+# ---------------------------------------------------------------------------
+
+
+class ImportacaoOfx(models.Model):
+    """Um arquivo OFX importado: de que conta, por quem, quantos movimentos
+    novos e repetidos, e o saldo que o banco informou nele."""
+
+    tenant = tenant_campo("importacoes_ofx")
+    conta_bancaria = models.ForeignKey(ContaBancaria, related_name="importacoes_ofx", on_delete=models.PROTECT)
+    nome_arquivo = models.CharField("arquivo", max_length=255, blank=True)
+    inicio = models.DateField("extrato de", null=True, blank=True)
+    fim = models.DateField("extrato até", null=True, blank=True)
+    saldo_banco = models.DecimalField("saldo no banco", max_digits=18, decimal_places=2, null=True, blank=True)
+    data_saldo = models.DateField("saldo em", null=True, blank=True)
+    novos = models.PositiveIntegerField("movimentos novos", default=0)
+    repetidos = models.PositiveIntegerField("movimentos repetidos", default=0)
+    importada_por = _usuario()
+    importada_em = models.DateTimeField("importada em", auto_now_add=True)
+
+    objects = TenantQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "importação de extrato OFX"
+        verbose_name_plural = "importações de extrato OFX"
+        ordering = ["-importada_em", "-id"]
+
+
+class MovimentoBanco(models.Model):
+    """Uma linha do extrato do banco. O código único do OFX (`fitid`) impede
+    importar duas vezes. Casado com uma baixa ou uma transferência do Licita;
+    sem casamento, fica pendente na tela de conciliação."""
+
+    tenant = tenant_campo("movimentos_banco")
+    conta_bancaria = models.ForeignKey(ContaBancaria, related_name="movimentos_banco", on_delete=models.PROTECT)
+    importacao = models.ForeignKey(ImportacaoOfx, related_name="movimentos", on_delete=models.PROTECT)
+    fitid = models.CharField("código no banco", max_length=255)
+    data = models.DateField("data")
+    valor = _dinheiro("valor", help_text="Positivo = entrou; negativo = saiu.")
+    descricao = models.CharField("descrição", max_length=255, blank=True)
+    tipo = models.CharField("tipo no banco", max_length=20, blank=True)
+    baixa = models.OneToOneField(
+        Baixa, related_name="movimento_banco", null=True, blank=True, on_delete=models.PROTECT
+    )
+    transferencia = models.ForeignKey(
+        Transferencia, related_name="movimentos_banco", null=True, blank=True, on_delete=models.PROTECT
+    )
+    automatico = models.BooleanField("casado sozinho", default=False)
+    casado_por = _usuario()
+    casado_em = models.DateTimeField("casado em", null=True, blank=True)
+
+    objects = TenantQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "movimento do banco"
+        verbose_name_plural = "movimentos do banco"
+        ordering = ["-data", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["conta_bancaria", "fitid"], name="movimento_banco_unico"),
+            models.CheckConstraint(
+                condition=~(Q(baixa__isnull=False) & Q(transferencia__isnull=False)),
+                name="movimento_casa_com_um_so",
+            ),
+        ]
+
+    @property
+    def conciliado(self) -> bool:
+        return self.baixa_id is not None or self.transferencia_id is not None
