@@ -196,7 +196,10 @@ const MENU: readonly Entrada[] = [
   {
     tipo: 'secao',
     label: 'Relatórios',
-    itens: [{ path: '/relatorios', label: 'Mês a mês', icon: 'spreadsheet' }],
+    itens: [
+      { path: '/relatorios', label: 'Mês a mês', icon: 'spreadsheet' },
+      { path: '/relatorios/resultado', label: 'Resultado do mês', icon: 'calculadora' },
+    ],
   },
   { tipo: 'linha' },
   // O financeiro-base (GEN-109).
@@ -209,6 +212,7 @@ const MENU: readonly Entrada[] = [
       { path: '/financeiro/pagar', label: 'Contas a pagar', icon: 'arrow-up' },
       { path: '/financeiro/receber', label: 'Contas a receber', icon: 'download' },
       { path: '/financeiro/contas-bancarias', label: 'Contas bancárias', icon: 'empresas' },
+      { path: '/financeiro/conciliacao', label: 'Conciliação', icon: 'check' },
       { path: '/financeiro/categorias', label: 'Categorias e centros', icon: 'menu' },
     ],
   },

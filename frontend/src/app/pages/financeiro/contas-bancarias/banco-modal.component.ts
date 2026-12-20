@@ -46,6 +46,15 @@ import { mensagemDeErro } from '../modais/conta-modal.component';
         } @else {
           <p class="ajuda">Use o saldo do extrato no dia em que começar a usar o financeiro.</p>
         }
+        <app-input-text
+          label="Número da conta"
+          formControlName="numero_conta"
+          placeholder="Como aparece no extrato OFX"
+        />
+        <p class="ajuda">
+          Usado para reconhecer o extrato do banco na conciliação. Copie do arquivo OFX (o Licita
+          guarda só os números).
+        </p>
         <app-checkbox label="Recebe os pagamentos dos órgãos" formControlName="recebe_dos_orgaos" />
         <p class="ajuda">
           O pagamento que chega do Portal da Transparência baixa sozinho nesta conta. Só uma conta
@@ -81,6 +90,7 @@ export class BancoModalComponent {
       Validators.required,
     ],
     recebe_dos_orgaos: [this.banco?.recebe_dos_orgaos ?? false],
+    numero_conta: [this.banco?.numero_conta ?? ''],
   });
 
   protected salvar(): void {
@@ -95,13 +105,14 @@ export class BancoModalComponent {
       saldo_inicial: paraApi(v.saldo_inicial),
       data_saldo_inicial: v.data_saldo_inicial,
       recebe_dos_orgaos: v.recebe_dos_orgaos,
+      numero_conta: v.numero_conta,
     };
     this.salvando.set(true);
     const pedido: Observable<unknown> = this.banco
       ? this.service.editarContaBancaria(
           this.banco.id,
           this.banco.tem_movimento
-            ? { nome: v.nome, recebe_dos_orgaos: v.recebe_dos_orgaos }
+            ? { nome: v.nome, recebe_dos_orgaos: v.recebe_dos_orgaos, numero_conta: v.numero_conta }
             : dados,
         )
       : this.service.criarContaBancaria(dados);

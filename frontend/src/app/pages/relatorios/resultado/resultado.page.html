@@ -1,0 +1,135 @@
+<div class="topo">
+  <h1>Resultado do mês</h1>
+  <p class="muted">
+    Número <strong>real</strong> do financeiro: receitas menos custos e despesas, pelo plano de
+    contas. É diferente do lucro estimado de <a routerLink="/relatorios">Mês a mês</a>, que vem das
+    licitações ganhas.
+  </p>
+</div>
+
+<div class="controles">
+  <label>
+    Mês
+    <input
+      type="month"
+      [value]="mes()"
+      (change)="mudarMes($any($event.target).value)"
+      aria-label="Mês"
+    />
+  </label>
+  <fieldset class="chave">
+    <legend>Contar por</legend>
+    @for (c of chaves; track c.value) {
+      <label [title]="c.ajuda">
+        <input
+          type="radio"
+          name="chave"
+          [value]="c.value"
+          [checked]="chave() === c.value"
+          (change)="mudarChave(c.value)"
+        />
+        {{ c.label }}
+      </label>
+    }
+  </fieldset>
+</div>
+<p class="ajuda">
+  @for (c of chaves; track c.value) {
+    @if (chave() === c.value) {
+      <strong>{{ c.label }}:</strong> {{ c.ajuda }}
+    }
+  }
+</p>
+
+@if (dados(); as d) {
+  <ul class="totais" aria-label="Totais do mês">
+    <li>
+      <span>Receitas</span>
+      <strong class="positivo">{{ reais(d.receitas) }}</strong>
+    </li>
+    <li>
+      <span>Custos e despesas</span>
+      <strong class="negativo">{{ reais(d.despesas) }}</strong>
+    </li>
+    <li class="resultado">
+      <span>Resultado de {{ nomeDoMes(d.mes) }}</span>
+      <strong [class.negativo]="numero(d.resultado) < 0" [class.positivo]="numero(d.resultado) > 0">
+        {{ reais(d.resultado) }}
+      </strong>
+    </li>
+  </ul>
+  @if (d.sem_data) {
+    <p class="ajuda">{{ d.sem_data }} conta(s) sem data ficaram de fora da competência.</p>
+  }
+
+  @if (d.grupos.length) {
+    <table class="plano">
+      <caption class="muted">
+        Por grupo e categoria ·
+        {{
+          d.chave_rotulo
+        }}
+        ·
+        {{
+          d.lancamentos
+        }}
+        lançamento(s)
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Grupo / categoria</th>
+          <th scope="col">Total</th>
+        </tr>
+      </thead>
+      @for (g of d.grupos; track g.id) {
+        <tbody>
+          <tr class="grupo">
+            <th scope="row">{{ g.nome }}</th>
+            <td [class.negativo]="numero(g.total) < 0">{{ reais(g.total) }}</td>
+          </tr>
+          @for (c of g.categorias; track c.id) {
+            <tr>
+              <th scope="row" class="categoria">{{ c.nome }}</th>
+              <td [class.negativo]="numero(c.total) < 0">{{ reais(c.total) }}</td>
+            </tr>
+          }
+        </tbody>
+      }
+    </table>
+  } @else {
+    <p class="muted">Nenhum lançamento neste mês.</p>
+  }
+} @else if (erro()) {
+  <p class="erro">Não foi possível carregar o resultado agora.</p>
+}
+
+<section class="exportar" aria-labelledby="titulo-exportar">
+  <h2 id="titulo-exportar">Planilha para o contador</h2>
+  <p class="muted">
+    Uma aba por mês, com todos os lançamentos do período, contados por
+    <strong>{{ chave() === 'caixa' ? 'caixa' : 'competência' }}</strong> (a mesma escolha de cima).
+  </p>
+  <div class="controles">
+    <label>
+      De
+      <input
+        type="month"
+        [value]="inicio()"
+        (change)="inicio.set($any($event.target).value)"
+        aria-label="Mês inicial"
+      />
+    </label>
+    <label>
+      Até
+      <input
+        type="month"
+        [value]="fim()"
+        (change)="fim.set($any($event.target).value)"
+        aria-label="Mês final"
+      />
+    </label>
+    <app-button [disabled]="exportando()" (click)="exportar()">
+      <app-icon name="download" /> {{ exportando() ? 'Gerando…' : 'Exportar planilha' }}
+    </app-button>
+  </div>
+</section>

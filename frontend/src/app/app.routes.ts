@@ -96,6 +96,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/relatorios/relatorios.page').then((m) => m.RelatoriosPage),
       },
+      // Resultado do mês e planilha para o contador (GEN-113).
+      {
+        path: 'relatorios/resultado',
+        loadComponent: () =>
+          import('./pages/relatorios/resultado/resultado.page').then((m) => m.ResultadoPage),
+      },
       {
         path: 'ciclo',
         children: [
@@ -163,6 +169,14 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./pages/financeiro/contas-bancarias/contas-bancarias.page').then(
                 (m) => m.ContasBancariasPage,
+              ),
+          },
+          // Conciliação bancária pelo extrato OFX (GEN-113).
+          {
+            path: 'conciliacao',
+            loadComponent: () =>
+              import('./pages/financeiro/conciliacao/conciliacao.page').then(
+                (m) => m.ConciliacaoPage,
               ),
           },
           // Plano de contas e centros de custo (GEN-112).
